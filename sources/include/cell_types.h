@@ -7,7 +7,7 @@
  */
 enum monster_strategy {
     RANDOM_STRATEGY,
-    DIJKSTRA_STRATEGY
+    BFS_STRATEGY
 };
 
 /**

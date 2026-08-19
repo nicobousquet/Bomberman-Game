@@ -2,7 +2,7 @@
 #include "../include/constant.h"
 #include <unistd.h>
 #include <assert.h>
-#include <dijkstra.h>
+#include <bfs.h>
 #include <random.h>
 #include <stdlib.h>
 
@@ -753,7 +753,7 @@ void map_update_monsters(struct map *map, struct player *player) {
         if (monster_node_get_strategy(current) == RANDOM_STRATEGY) {
             random_move_monster(map, current, player);
         } else {
-            dijkstra_move_monster(map, current, player);
+            bfs_move_monster(map, current, player);
         }
 
     }

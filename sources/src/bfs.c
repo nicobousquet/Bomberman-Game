@@ -1,4 +1,4 @@
-#include "../include/dijkstra.h"
+#include "../include/bfs.h"
 #include "../include/random.h"
 #include "../include/constant.h"
 #include <limits.h>
@@ -187,7 +187,7 @@ static void graph_free(struct graph *graph) {
     free(graph);
 }
 
-void dijkstra_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
+void bfs_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
     assert(map);
     assert(player);
 
@@ -204,36 +204,39 @@ void dijkstra_move_monster(struct map *map, struct monster_node *monster_node, s
 
     start_vertex->distance = 0;
 
-    for (int count = 0; count < graph->width * graph->height; count++) {
-        int min_distance = INT_MAX;
-        struct vertex *min_vertex = NULL;
+    // Breadth-first search: since every step has a cost of 1, a simple FIFO
+    // queue visits vertices in increasing distance order, so the first time a
+    // vertex is reached it is via a shortest path (same result as Dijkstra).
+    struct vertex **queue = malloc(graph->width * graph->height * sizeof(struct vertex *));
 
-        for (int i = 0; i < graph->width; i++) {
-            for (int j = 0; j < graph->height; j++) {
-                if (!graph_get_vertex(graph, i, j)->is_visited && graph_get_vertex(graph, i, j)->distance < min_distance) {
-                    min_vertex = graph_get_vertex(graph, i, j);
-                    min_distance = min_vertex->distance;
-                }
-            }
-        }
+    assert(queue);
 
-        if (min_vertex == NULL) {
+    int head = 0;
+    int tail = 0;
+
+    start_vertex->is_visited = 1;
+    queue[tail++] = start_vertex;
+
+    while (head < tail) {
+        struct vertex *current = queue[head++];
+
+        if (current == dest_vertex) {
             break;
         }
 
-        min_vertex->is_visited = 1;
+        for (struct adj_vertex_node *current_adj = current->adj_vertex_head; current_adj != NULL; current_adj = current_adj->next) {
+            struct vertex *neighbor = graph_get_vertex(graph, current_adj->x, current_adj->y);
 
-        if (min_vertex == dest_vertex) {
-            break;
-        }
-
-        for (struct adj_vertex_node *current_adj = min_vertex->adj_vertex_head; current_adj != NULL; current_adj = current_adj->next) {
-            if (!graph_get_vertex(graph, current_adj->x, current_adj->y)->is_visited && (min_vertex->distance + 1) < graph_get_vertex(graph, current_adj->x, current_adj->y)->distance) {
-                graph_get_vertex(graph, current_adj->x, current_adj->y)->distance = min_vertex->distance + 1;
-                graph_get_vertex(graph, current_adj->x, current_adj->y)->prev_vertex = min_vertex;
+            if (!neighbor->is_visited) {
+                neighbor->is_visited = 1;
+                neighbor->distance = current->distance + 1;
+                neighbor->prev_vertex = current;
+                queue[tail++] = neighbor;
             }
         }
     }
+
+    free(queue);
 
     struct vertex *v = dest_vertex;
 

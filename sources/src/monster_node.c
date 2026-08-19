@@ -13,7 +13,7 @@ struct monster_node {
     enum direction direction; /**< Current direction of the monster node */
     struct timer *timer; /**< Timer for the monster node */
     struct monster_node *next; /**< Pointer to the next monster node */
-    enum monster_strategy strategy; /**< The strategy of the monster (RANDOM, DIJKSTRA) */
+    enum monster_strategy strategy; /**< The strategy of the monster (RANDOM, BFS) */
 };
 
 struct monster_node *monster_node_new(int x, int y, enum monster_strategy strategy) {

@@ -1,6 +1,6 @@
 #include "../include/game.h"
 #include "../include/random.h"
-#include "../include/dijkstra.h"
+#include "../include/bfs.h"
 #include "../include/constant.h"
 #include <assert.h>
 #include <stdlib.h>
