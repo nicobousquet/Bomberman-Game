@@ -78,7 +78,7 @@ struct map *map_new(char *filename) {
             }
 
             if ((map_get_cell_value(map, i, j) & 0xf0) == CELL_MONSTER) {
-                map_add_monster_node(map, monster_node_new(i, j, map_get_cell_value(map, i, j) & 0x01));
+                map_add_monster_node(map, monster_node_new(i, j, map_get_cell_value(map, i, j) & 0x03));
                 map_set_cell_value(map, i, j, CELL_EMPTY);
             }
         }
@@ -755,10 +755,18 @@ void map_update_monsters(struct map *map, struct player *player) {
     assert(player);
 
     for (struct monster_node *current = map_get_monster_head(map); current != NULL; current = monster_node_get_next(current)) {
-        if (monster_node_get_strategy(current) == RANDOM_STRATEGY) {
-            random_move_monster(map, current, player);
-        } else {
-            bfs_move_monster(map, current, player);
+        switch (monster_node_get_strategy(current)) {
+            case RANDOM_STRATEGY:
+                random_move_monster(map, current, player);
+                break;
+
+            case GUARD_STRATEGY:
+                guard_move_monster(map, current, player);
+                break;
+
+            default:
+                bfs_move_monster(map, current, player);
+                break;
         }
 
     }

@@ -3,6 +3,7 @@
 #include "../include/constant.h"
 #include <limits.h>
 #include <assert.h>
+#include <stdlib.h>
 
 #define VERTEX(i, j) ((i) + (j) * graph->width)
 
@@ -187,20 +188,14 @@ static void graph_free(struct graph *graph) {
     free(graph);
 }
 
-void bfs_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
-    assert(map);
-    assert(player);
-
-    timer_update(monster_node_get_timer(monster_node));
-
-    if (timer_is_over(monster_node_get_timer(monster_node)) == 0) {
-        return;;
-    }
-
+// Runs a BFS from the monster to the target cell (tx, ty) and moves the monster
+// one step along the shortest path. Returns 1 if the target is reachable (the
+// monster moved, attacked, or was already on it), 0 if it is unreachable.
+static int bfs_step_toward(struct map *map, struct monster_node *monster_node, struct player *player, int tx, int ty) {
     struct graph *graph = graph_new(map, monster_node, player);
 
     struct vertex *start_vertex = graph_get_vertex(graph, monster_node_get_x(monster_node), monster_node_get_y(monster_node));
-    struct vertex *dest_vertex = graph_get_vertex(graph, player_get_x(player), player_get_y(player));
+    struct vertex *dest_vertex = graph_get_vertex(graph, tx, ty);
 
     start_vertex->distance = 0;
 
@@ -238,15 +233,19 @@ void bfs_move_monster(struct map *map, struct monster_node *monster_node, struct
 
     free(queue);
 
-    struct vertex *v = dest_vertex;
-
-    if (v->prev_vertex == NULL) {
+    // Already on the target cell: nothing to do, but the target is reached.
+    if (dest_vertex == start_vertex) {
         graph_free(graph);
-
-        random_move_monster(map, monster_node, player);
-
-        return;
+        return 1;
     }
+
+    // Target unreachable (no path to it).
+    if (dest_vertex->prev_vertex == NULL) {
+        graph_free(graph);
+        return 0;
+    }
+
+    struct vertex *v = dest_vertex;
 
     while (v->prev_vertex != start_vertex) {
         v = v->prev_vertex;
@@ -263,4 +262,59 @@ void bfs_move_monster(struct map *map, struct monster_node *monster_node, struct
     }
 
     graph_free(graph);
+
+    return 1;
+}
+
+void bfs_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
+    assert(map);
+    assert(player);
+
+    timer_update(monster_node_get_timer(monster_node));
+
+    if (timer_is_over(monster_node_get_timer(monster_node)) == 0) {
+        return;
+    }
+
+    // Chase the player; if unreachable, fall back to random wandering.
+    if (!bfs_step_toward(map, monster_node, player, player_get_x(player), player_get_y(player))) {
+        random_move_monster(map, monster_node, player);
+    }
+}
+
+void guard_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
+    assert(map);
+    assert(player);
+
+    timer_update(monster_node_get_timer(monster_node));
+
+    if (timer_is_over(monster_node_get_timer(monster_node)) == 0) {
+        return;
+    }
+
+    int monster_x = monster_node_get_x(monster_node);
+    int monster_y = monster_node_get_y(monster_node);
+    int home_x = monster_node_get_home_x(monster_node);
+    int home_y = monster_node_get_home_y(monster_node);
+    int px = player_get_x(player);
+    int py = player_get_y(player);
+
+    int dist_to_guard = abs(px - monster_x) + abs(py - monster_y);
+    int dist_to_home = abs(px - home_x) + abs(py - home_y);
+
+    // Aggro: chase if the player is close to the guard, or is threatening the
+    // guarded spot (close to the home anchor). Otherwise, leash back home.
+    int target_x = home_x;
+    int target_y = home_y;
+
+    if (dist_to_guard <= GUARD_AGGRO_RADIUS || dist_to_home <= GUARD_PROTECT_RADIUS) {
+        target_x = px;
+        target_y = py;
+    }
+
+    bfs_step_toward(map, monster_node, player, target_x, target_y);
+
+    // Throttle to one decision per movement period, even when holding position
+    // (already home or target unreachable), to avoid recomputing every frame.
+    timer_start(monster_node_get_timer(monster_node), DURATION_MONSTER_MOVE);
 }

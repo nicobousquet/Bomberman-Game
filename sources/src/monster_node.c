@@ -10,6 +10,8 @@
 struct monster_node {
     int x; /**< X-coordinate of the monster node */
     int y; /**< Y-coordinate of the monster node */
+    int home_x; /**< X-coordinate of the guard's home anchor (spawn position) */
+    int home_y; /**< Y-coordinate of the guard's home anchor (spawn position) */
     enum direction direction; /**< Current direction of the monster node */
     struct timer *timer; /**< Timer for the monster node */
     struct monster_node *next; /**< Pointer to the next monster node */
@@ -29,6 +31,8 @@ struct monster_node *monster_node_new(int x, int y, enum monster_strategy strate
 
     monster_node_set_x(monster_node, x);
     monster_node_set_y(monster_node, y);
+    monster_node->home_x = x;
+    monster_node->home_y = y;
     monster_node_set_direction(monster_node, WEST);
     monster_node->timer = timer_new();
     timer_start(monster_node->timer, DURATION_MONSTER_MOVE);
@@ -52,6 +56,8 @@ void monster_node_write(struct monster_node *monster_node, FILE *file) {
 
     fwrite(&monster_node->x, sizeof(monster_node->x), 1, file);
     fwrite(&monster_node->y, sizeof(monster_node->y), 1, file);
+    fwrite(&monster_node->home_x, sizeof(monster_node->home_x), 1, file);
+    fwrite(&monster_node->home_y, sizeof(monster_node->home_y), 1, file);
     fwrite(&monster_node->direction, sizeof(monster_node->direction), 1, file);
     fwrite(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
     timer_write(monster_node->timer, file);
@@ -71,6 +77,8 @@ struct monster_node *monster_node_read(FILE *file) {
 
     fread(&monster_node->x, sizeof(monster_node->x), 1, file);
     fread(&monster_node->y, sizeof(monster_node->y), 1, file);
+    fread(&monster_node->home_x, sizeof(monster_node->home_x), 1, file);
+    fread(&monster_node->home_y, sizeof(monster_node->home_y), 1, file);
     fread(&monster_node->direction, sizeof(monster_node->direction), 1, file);
     fread(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
 
@@ -88,6 +96,16 @@ int monster_node_get_x(struct monster_node *monster_node) {
 int monster_node_get_y(struct monster_node *monster_node) {
     assert(monster_node);
     return monster_node->y;
+}
+
+int monster_node_get_home_x(struct monster_node *monster_node) {
+    assert(monster_node);
+    return monster_node->home_x;
+}
+
+int monster_node_get_home_y(struct monster_node *monster_node) {
+    assert(monster_node);
+    return monster_node->home_y;
 }
 
 void monster_node_set_x(struct monster_node *monster_node, int x) {

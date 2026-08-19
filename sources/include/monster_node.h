@@ -75,6 +75,16 @@ int monster_node_get_x(struct monster_node *monster_node);
  */
 int monster_node_get_y(struct monster_node *monster_node);
 
+/**
+ * @brief Get the x-coordinate of the guard's home anchor (spawn position).
+ */
+int monster_node_get_home_x(struct monster_node *monster_node);
+
+/**
+ * @brief Get the y-coordinate of the guard's home anchor (spawn position).
+ */
+int monster_node_get_home_y(struct monster_node *monster_node);
+
 enum monster_strategy monster_node_get_strategy(struct monster_node *monster_node);
 
 /**

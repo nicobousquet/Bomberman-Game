@@ -86,4 +86,17 @@
  */
 #define NUM_DIRECTIONS 4
 
+/**
+ * @brief Manhattan distance (in cells) within which a GUARD monster starts
+ * chasing the player because the player is close to the guard itself.
+ */
+#define GUARD_AGGRO_RADIUS 4
+
+/**
+ * @brief Manhattan distance (in cells) within which a GUARD monster starts
+ * chasing the player because the player is threatening the guarded spot
+ * (the guard's home anchor). Beyond both radii, the guard leashes back home.
+ */
+#define GUARD_PROTECT_RADIUS 6
+
 #endif /* CONSTANT_H */
