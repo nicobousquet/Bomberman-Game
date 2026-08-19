@@ -385,7 +385,12 @@ static int input_keyboard(struct game *game) {
 
                         if ((cell & 0xf0) == CELL_DOOR) {
                             int level = (cell & 0x0e) / 2;
-                            change_current_level(game, level);
+
+                            if (level >= 0 && level < game->num_levels) {
+                                change_current_level(game, level);
+                            } else {
+                                fprintf(stderr, "Warning: door points to invalid level %d (ignored)\n", level);
+                            }
 
                         } else if (cell == (CELL_SCENERY | SCENERY_PRINCESS)) {
 

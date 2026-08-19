@@ -41,7 +41,12 @@ struct map *map_new(char *filename) {
     }
 
     if (fscanf(fp, "%i:%i\n", &(map->width), &(map->height)) != 2) {
-        perror("Error reading map dimensions and monsters strategy");
+        fprintf(stderr, "Error reading map dimensions in %s\n", filename);
+        exit(EXIT_FAILURE);
+    }
+
+    if (map->width <= 0 || map->height <= 0) {
+        fprintf(stderr, "Invalid map dimensions in %s: %d:%d\n", filename, map->width, map->height);
         exit(EXIT_FAILURE);
     }
 
@@ -54,7 +59,7 @@ struct map *map_new(char *filename) {
 
     for (int i = 0; i < map->width * map->height; i++) {
         if (fscanf(fp, "%hhu", &(map->grid[i])) != 1) {
-            perror("Error reading map grid");
+            fprintf(stderr, "Error reading map grid in %s (cell %d)\n", filename, i);
             exit(EXIT_FAILURE);
         }
     }
