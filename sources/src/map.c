@@ -354,7 +354,13 @@ static void set_bonus(struct map *map, int x, int y) {
 
         srand(time(NULL) + i++);
 
-        bonus_type = 2 * (rand() % NUM_BONUS_TYPES);
+        enum bonus_type random_bonuses[NUM_BONUS_TYPES] = {
+                BONUS_BOMB_RANGE_DEC, BONUS_BOMB_RANGE_INC,
+                BONUS_BOMB_NB_DEC, BONUS_BOMB_NB_INC,
+                BONUS_LIFE, BONUS_MONSTER
+        };
+
+        bonus_type = random_bonuses[rand() % NUM_BONUS_TYPES];
 
         if ((bonus_type & 0x0e) == BONUS_MONSTER) {
             bonus_type = bonus_type | rand() % 2;
@@ -363,6 +369,10 @@ static void set_bonus(struct map *map, int x, int y) {
 
     if ((bonus_type & 0x0e) == BONUS_MONSTER) {
         map_add_monster_node(map, monster_node_new(x, y, bonus_type & 0x01));
+        map_set_cell_value(map, x, y, CELL_EMPTY);
+
+    } else if (bonus_type == 0) {
+        // Box carrying no bonus: just clear the cell.
         map_set_cell_value(map, x, y, CELL_EMPTY);
 
     } else {

@@ -260,8 +260,10 @@ SDL_Surface *sprites_get_banner_range(struct sprites *sprites) {
 }
 
 SDL_Surface *sprites_get_bonus(struct sprites *sprites, enum bonus_type bonus_type) {
-    assert(sprites->bonus[bonus_type]);
-    return sprites->bonus[bonus_type];
+    int index = (bonus_type - 2) / 2;
+    assert(index >= 0 && index < 5);
+    assert(sprites->bonus[index]);
+    return sprites->bonus[index];
 }
 
 SDL_Surface *sprites_get_box(struct sprites *sprites) {
