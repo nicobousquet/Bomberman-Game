@@ -15,7 +15,9 @@ include_directories(${SDL_IMAGE_INCLUDE_DIR})
 include_directories(sources/include)
 
 # Ajouter tous les fichiers .c du dossier sources/src
-file(GLOB SOURCES "sources/src/*.c")
+# CONFIGURE_DEPENDS force CMake a re-verifier le glob a chaque build,
+# pour detecter les fichiers ajoutes/supprimes/renommes.
+file(GLOB SOURCES CONFIGURE_DEPENDS "sources/src/*.c")
 
 # Ajout des fichiers sources automatiquement trouvés
 add_executable(Bomberman_Game ${SOURCES})
