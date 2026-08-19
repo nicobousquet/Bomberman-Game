@@ -2,6 +2,15 @@
 #define CELL_TYPES_H
 
 /**
+ * @enum monster_strategy
+ * @brief Represents the moving strategy of the monster.
+ */
+enum monster_strategy {
+    RANDOM_STRATEGY,
+    DIJKSTRA_STRATEGY
+};
+
+/**
  * @brief Enumeration of bomb types.
  */
 enum bomb_state {
@@ -18,13 +27,13 @@ enum bomb_state {
  * @brief Enumeration of bonus types.
  */
 enum bonus_type {
-    BONUS_BOMB_RANGE_DEC = 0x00, /**< Bonus type for decreasing bomb range. */
-    BONUS_BOMB_RANGE_INC = 0x01, /**< Bonus type for increasing bomb range. */
-    BONUS_BOMB_NB_DEC = 0x02, /**< Bonus type for decreasing bomb count. */
-    BONUS_BOMB_NB_INC = 0x03, /**< Bonus type for increasing bomb count. */
-    BONUS_LIFE = 0x04, /**< Bonus type for extra life. */
-    BONUS_MONSTER = 0x05, /**< Bonus type for summoning a monster. */
-    RANDOM = 0x06 /**< Random bonus type. */
+    BONUS_BOMB_RANGE_DEC = 0x02, /**< Bonus type for decreasing bomb range. */
+    BONUS_BOMB_RANGE_INC = 0x04, /**< Bonus type for increasing bomb range. */
+    BONUS_BOMB_NB_DEC = 0x06, /**< Bonus type for decreasing bomb count. */
+    BONUS_BOMB_NB_INC = 0x08, /**< Bonus type for increasing bomb count. */
+    BONUS_LIFE = 0x0a, /**< Bonus type for extra life. */
+    RANDOM = 0x0c, /**< Random bonus type. */
+    BONUS_MONSTER = 0x0e /**< Bonus type for summoning a monster. */
 };
 
 /**

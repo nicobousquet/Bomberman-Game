@@ -418,12 +418,7 @@ int game_update(struct game *game) {
 
     if (!game->is_paused) {
         map_update_bombs(map, player);
-
-        if (map_get_monsters_strategy(map) == DIJKSTRA_STRATEGY) {
-            dijkstra_update_monsters(map, player);
-        } else {
-            random_update_monsters(map, player);
-        }
+        map_update_monsters(map, player);
     }
 
     if (player_get_num_lives(player) == 0) {

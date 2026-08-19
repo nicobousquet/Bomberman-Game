@@ -5,8 +5,8 @@
 
 #define MAP_CASE           "sprite/wood_box.png"
 #define MAP_KEY            "sprite/key.png"
-#define MAP_DOOR_OPENED    "sprite/door_open.png"
-#define MAP_DOOR_CLOSED    "sprite/door_close.png"
+#define MAP_DOOR_OPENED    "sprite/door_opened.png"
+#define MAP_DOOR_CLOSED    "sprite/door_closed.png"
 
 #define MAP_STONE          "sprite/stone.png"
 #define MAP_TREE           "sprite/tree.png"
@@ -35,8 +35,8 @@
 
 #define IMG_BONUS_BOMB_RANGE_INC  "sprite/bonus_bomb_range_inc.png"
 #define IMG_BONUS_BOMB_RANGE_DEC  "sprite/bonus_bomb_range_dec.png"
-#define IMG_BONUS_BOMB_NB_INC     "sprite/bonus_bomb_num_inc.png"
-#define IMG_BONUS_BOMB_NB_DEC     "sprite/bonus_bomb_num_dec.png"
+#define IMG_BONUS_BOMB_NB_INC     "sprite/bonus_bomb_nb_inc.png"
+#define IMG_BONUS_BOMB_NB_DEC     "sprite/bonus_bomb_nb_dec.png"
 #define IMG_BONUS_LIFE            "sprite/banner_life.png"
 
 #define PLAYER_LEFT     "sprite/player_left.png"
@@ -105,7 +105,6 @@ static void banner_load(struct sprites *sprites) {
 }
 
 static void banner_unload(struct sprites *sprites) {
-
     for (int i = 0; i < 10; i++) {
         SDL_FreeSurface(sprites->numbers[i]);
     }
@@ -138,11 +137,11 @@ static void map_unload(struct sprites *sprites) {
 }
 
 static void bonus_load(struct sprites *sprites) {
-    sprites->bonus[BONUS_BOMB_RANGE_INC] = image_load(IMG_BONUS_BOMB_RANGE_INC);
-    sprites->bonus[BONUS_BOMB_RANGE_DEC] = image_load(IMG_BONUS_BOMB_RANGE_DEC);
-    sprites->bonus[BONUS_BOMB_NB_INC] = image_load(IMG_BONUS_BOMB_NB_INC);
-    sprites->bonus[BONUS_BOMB_NB_DEC] = image_load(IMG_BONUS_BOMB_NB_DEC);
-    sprites->bonus[BONUS_LIFE] = image_load(IMG_BONUS_LIFE);
+    sprites->bonus[(BONUS_BOMB_RANGE_INC - 2) / 2] = image_load(IMG_BONUS_BOMB_RANGE_INC);
+    sprites->bonus[(BONUS_BOMB_RANGE_DEC - 2) / 2] = image_load(IMG_BONUS_BOMB_RANGE_DEC);
+    sprites->bonus[(BONUS_BOMB_NB_INC - 2) / 2] = image_load(IMG_BONUS_BOMB_NB_INC);
+    sprites->bonus[(BONUS_BOMB_NB_DEC - 2) / 2] = image_load(IMG_BONUS_BOMB_NB_DEC);
+    sprites->bonus[(BONUS_LIFE - 2) / 2] = image_load(IMG_BONUS_LIFE);
 }
 
 static void bonus_unload(struct sprites *sprites) {
@@ -276,17 +275,14 @@ SDL_Surface *sprites_get_key(struct sprites *sprites) {
 }
 
 SDL_Surface *sprites_get_scenery(struct sprites *sprites, enum scenery_type type) {
-
     if (type == SCENERY_STONE) {
         assert(sprites->stone);
         return sprites->stone;
-
     }
 
     if (type == SCENERY_TREE) {
         assert(sprites->tree);
         return sprites->tree;
-
     }
 
     if (type == SCENERY_PRINCESS) {
@@ -298,7 +294,6 @@ SDL_Surface *sprites_get_scenery(struct sprites *sprites, enum scenery_type type
 }
 
 SDL_Surface *sprites_get_door(struct sprites *sprites, enum door_status status) {
-
     if (status == OPENED) {
         assert(sprites->door_opened);
         return sprites->door_opened;

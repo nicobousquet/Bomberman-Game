@@ -2,6 +2,8 @@
 #include "../include/constant.h"
 #include <unistd.h>
 #include <assert.h>
+#include <dijkstra.h>
+#include <random.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -19,7 +21,6 @@ struct map {
     unsigned char *grid; /**< Grid of the map */
     struct bomb_node *bomb_head; /**< Head of the bombs' linked list */
     struct monster_node *monster_head; /**< Head of the monsters' linked list */
-    enum strategy monsters_strategy; /**< The strategy of the monsters (RANDOM, DIJKSTRA) */
 };
 
 struct map *map_new(char *filename) {
@@ -40,7 +41,7 @@ struct map *map_new(char *filename) {
         exit(EXIT_FAILURE);
     }
 
-    if (fscanf(fp, "%i:%i\n%hhu\n", &(map->width), &(map->height), (unsigned char *) &(map->monsters_strategy)) != 3) {
+    if (fscanf(fp, "%i:%i\n", &(map->width), &(map->height)) != 2) {
         perror("Error reading map dimensions and monsters strategy");
         exit(EXIT_FAILURE);
     }
@@ -73,7 +74,7 @@ struct map *map_new(char *filename) {
             }
 
             if ((map_get_cell_value(map, i, j) & 0xf0) == CELL_MONSTER) {
-                map_add_monster_node(map, monster_node_new(i, j));
+                map_add_monster_node(map, monster_node_new(i, j, map_get_cell_value(map, i, j) & 0x01));
                 map_set_cell_value(map, i, j, CELL_EMPTY);
             }
         }
@@ -254,11 +255,6 @@ struct monster_node *map_get_monster_head(struct map *map) {
     return map->monster_head;
 }
 
-enum strategy map_get_monsters_strategy(struct map *map) {
-    assert(map);
-    return map->monsters_strategy;
-}
-
 int map_is_inside(struct map *map, int x, int y) {
     assert(map);
 
@@ -353,16 +349,20 @@ static void set_bonus(struct map *map, int x, int y) {
 
     enum bonus_type bonus_type = map_get_cell_value(map, x, y) & 0x0f;
 
-    if (bonus_type == RANDOM) {
+    if ((bonus_type & 0x0e) == RANDOM) {
         static int i = 0;
 
         srand(time(NULL) + i++);
 
-        bonus_type = rand() % NUM_BONUS_TYPES;
+        bonus_type = 2 * (rand() % NUM_BONUS_TYPES);
+
+        if ((bonus_type & 0x0e) == BONUS_MONSTER) {
+            bonus_type = bonus_type | rand() % 2;
+        }
     }
 
-    if (bonus_type == BONUS_MONSTER) {
-        map_add_monster_node(map, monster_node_new(x, y));
+    if ((bonus_type & 0x0e) == BONUS_MONSTER) {
+        map_add_monster_node(map, monster_node_new(x, y, bonus_type & 0x01));
         map_set_cell_value(map, x, y, CELL_EMPTY);
 
     } else {
@@ -721,4 +721,18 @@ void map_monster_meeting_player(struct monster_node *monster, struct player *pla
     player_dec_num_lives(player);
 
     timer_start(monster_node_get_timer(monster), DURATION_MONSTER_MOVE);
+}
+
+void map_update_monsters(struct map *map, struct player *player) {
+    assert(map);
+    assert(player);
+
+    for (struct monster_node *current = map_get_monster_head(map); current != NULL; current = monster_node_get_next(current)) {
+        if (monster_node_get_strategy(current) == RANDOM_STRATEGY) {
+            random_move_monster(map, current, player);
+        } else {
+            dijkstra_move_monster(map, current, player);
+        }
+
+    }
 }

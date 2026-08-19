@@ -11,7 +11,7 @@
  * @param timer_duration The duration of the monster node's timer.
  * @return A pointer to the initialized monster node.
  */
-struct monster_node *monster_node_new(int x, int y);
+struct monster_node *monster_node_new(int x, int y, enum monster_strategy strategy);
 
 /**
  * @brief Free the memory occupied by a monster node.
@@ -74,6 +74,8 @@ int monster_node_get_x(struct monster_node *monster_node);
  * @return The y-coordinate of the monster node.
  */
 int monster_node_get_y(struct monster_node *monster_node);
+
+enum monster_strategy monster_node_get_strategy(struct monster_node *monster_node);
 
 /**
  * @brief Get the current direction of the monster node.

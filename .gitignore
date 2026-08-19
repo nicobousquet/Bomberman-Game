@@ -1,0 +1,11 @@
+# Build artifacts
+cmake-build-debug/
+sources/.obj/
+sources/bin/
+*.o
+
+# IDE
+.idea/
+
+# Game save
+backup/*.bin

@@ -9,17 +9,17 @@
 /**
  * @brief Size (number of pixels) of a cell on the map.
  */
-#define SIZE_BLOC 60
+#define SIZE_BLOC 40
 
 /**
  * @brief Size (number of pixels) of the banner line.
  */
-#define LINE_HEIGHT 6
+#define LINE_HEIGHT 4
 
 /**
  * @brief Size (number of pixels) of the banner height.
  */
-#define BANNER_HEIGHT 60
+#define BANNER_HEIGHT 40
 
 /**
  * @brief Default frames per second for the game.
@@ -54,7 +54,7 @@
 /**
  * @brief Duration (in milliseconds) of a monster's movement.
  */
-#define DURATION_MONSTER_MOVE 1000
+#define DURATION_MONSTER_MOVE 700
 
 /**
  * @brief Duration (in milliseconds) of player's invincibility.

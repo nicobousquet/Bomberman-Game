@@ -7,15 +7,6 @@
 #include "monster_node.h"
 
 /**
- * @enum strategy
- * @brief Represents the moving strategy of the monsters.
- */
-enum strategy {
-    RANDOM_STRATEGY,
-    DIJKSTRA_STRATEGY
-};
-
-/**
  * @brief Create a new map from the file filename.
  * @param filename The filename to read the map from.
  * @return A pointer to the newly created map.
@@ -122,13 +113,6 @@ struct monster_node *map_get_monster_head(struct map *map);
 int map_is_inside(struct map *map, int x, int y);
 
 /**
- * @brief Get the movement strategy of the monsters.
- * @param map A pointer to the map.
- * @return The strategy of the monsters.
- */
-enum strategy map_get_monsters_strategy(struct map *map);
-
-/**
  * @brief Get the value of the cell at the specified coordinates (x, y).
  * @param map A pointer to the map.
  * @param x The x-coordinate.
@@ -165,6 +149,8 @@ void map_set_bomb(struct map *map, struct player *player);
 @param player A pointer to the player.
 */
 void map_update_bombs(struct map *map, struct player *player);
+
+void map_update_monsters(struct map *map, struct player *player);
 
 /**
 @brief Move the player on the map.

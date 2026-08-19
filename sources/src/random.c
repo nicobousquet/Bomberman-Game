@@ -36,12 +36,3 @@ void random_move_monster(struct map *map, struct monster_node *monster, struct p
         }
     }
 }
-
-void random_update_monsters(struct map *map, struct player *player) {
-    assert(map);
-    assert(player);
-
-    for (struct monster_node *current = map_get_monster_head(map); current != NULL; current = monster_node_get_next(current)) {
-        random_move_monster(map, current, player);
-    }
-}

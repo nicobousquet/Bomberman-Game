@@ -35,7 +35,6 @@ static int is_obstacle(struct map *map, int x, int y) {
     }
 
     switch (map_get_cell_value(map, x, y) & 0xf0) {
-
         case CELL_SCENERY:
         case CELL_DOOR:
         case CELL_BOX:
@@ -84,7 +83,6 @@ static void vertex_remove_adj_vertex_node(struct vertex *vertex, struct adj_vert
     }
 
     for (struct adj_vertex_node *current = vertex->adj_vertex_head; current != NULL; current = current->next) {
-
         if (current->next == to_remove) {
             current->next = to_remove->next;
             adj_vertex_node_free(to_remove);
@@ -189,82 +187,77 @@ static void graph_free(struct graph *graph) {
     free(graph);
 }
 
-void dijkstra_update_monsters(struct map *map, struct player *player) {
+void dijkstra_move_monster(struct map *map, struct monster_node *monster_node, struct player *player) {
     assert(map);
     assert(player);
 
-    for (struct monster_node *current = map_get_monster_head(map); current != NULL; current = monster_node_get_next(current)) {
-        timer_update(monster_node_get_timer(current));
+    timer_update(monster_node_get_timer(monster_node));
 
-        if (timer_is_over(monster_node_get_timer(current)) == 0) {
-            continue;
-        }
-
-        struct graph *graph = graph_new(map, current, player);
-
-        struct vertex *start_vertex = graph_get_vertex(graph, monster_node_get_x(current), monster_node_get_y(current));
-        struct vertex *dest_vertex = graph_get_vertex(graph, player_get_x(player), player_get_y(player));
-
-        start_vertex->distance = 0;
-
-        for (int count = 0; count < graph->width * graph->height; count++) {
-
-            int min_distance = INT_MAX;
-            struct vertex *min_vertex = NULL;
-
-            for (int i = 0; i < graph->width; i++) {
-                for (int j = 0; j < graph->height; j++) {
-                    if (!graph_get_vertex(graph, i, j)->is_visited && graph_get_vertex(graph, i, j)->distance < min_distance) {
-                        min_vertex = graph_get_vertex(graph, i, j);
-                        min_distance = min_vertex->distance;
-                    }
-                }
-            }
-
-            if (min_vertex == NULL) {
-                break;
-            }
-
-            min_vertex->is_visited = 1;
-
-            if (min_vertex == dest_vertex) {
-                break;
-            }
-
-            for (struct adj_vertex_node *current_adj = min_vertex->adj_vertex_head; current_adj != NULL; current_adj = current_adj->next) {
-
-                if (!graph_get_vertex(graph, current_adj->x, current_adj->y)->is_visited && (min_vertex->distance + 1) < graph_get_vertex(graph, current_adj->x, current_adj->y)->distance) {
-
-                    graph_get_vertex(graph, current_adj->x, current_adj->y)->distance = min_vertex->distance + 1;
-                    graph_get_vertex(graph, current_adj->x, current_adj->y)->prev_vertex = min_vertex;
-                }
-            }
-        }
-
-        struct vertex *v = dest_vertex;
-
-        if (v->prev_vertex == NULL) {
-            graph_free(graph);
-
-            random_move_monster(map, current, player);
-
-            continue;
-        }
-
-        while (v->prev_vertex != start_vertex) {
-            v = v->prev_vertex;
-        }
-
-        enum direction next_dir = direction_get_from_coordinates(start_vertex->x, start_vertex->y, v->x, v->y);
-
-        if (map_can_monster_move(map, player, current, next_dir)) {
-            if (map_will_monster_meet_player(current, player, next_dir)) {
-                map_monster_meeting_player(current, player, next_dir);
-            } else {
-                monster_node_move(current, next_dir);
-            }
-        }
-
-        graph_free(graph);
+    if (timer_is_over(monster_node_get_timer(monster_node)) == 0) {
+        return;;
     }
+
+    struct graph *graph = graph_new(map, monster_node, player);
+
+    struct vertex *start_vertex = graph_get_vertex(graph, monster_node_get_x(monster_node), monster_node_get_y(monster_node));
+    struct vertex *dest_vertex = graph_get_vertex(graph, player_get_x(player), player_get_y(player));
+
+    start_vertex->distance = 0;
+
+    for (int count = 0; count < graph->width * graph->height; count++) {
+        int min_distance = INT_MAX;
+        struct vertex *min_vertex = NULL;
+
+        for (int i = 0; i < graph->width; i++) {
+            for (int j = 0; j < graph->height; j++) {
+                if (!graph_get_vertex(graph, i, j)->is_visited && graph_get_vertex(graph, i, j)->distance < min_distance) {
+                    min_vertex = graph_get_vertex(graph, i, j);
+                    min_distance = min_vertex->distance;
+                }
+            }
+        }
+
+        if (min_vertex == NULL) {
+            break;
+        }
+
+        min_vertex->is_visited = 1;
+
+        if (min_vertex == dest_vertex) {
+            break;
+        }
+
+        for (struct adj_vertex_node *current_adj = min_vertex->adj_vertex_head; current_adj != NULL; current_adj = current_adj->next) {
+            if (!graph_get_vertex(graph, current_adj->x, current_adj->y)->is_visited && (min_vertex->distance + 1) < graph_get_vertex(graph, current_adj->x, current_adj->y)->distance) {
+                graph_get_vertex(graph, current_adj->x, current_adj->y)->distance = min_vertex->distance + 1;
+                graph_get_vertex(graph, current_adj->x, current_adj->y)->prev_vertex = min_vertex;
+            }
+        }
+    }
+
+    struct vertex *v = dest_vertex;
+
+    if (v->prev_vertex == NULL) {
+        graph_free(graph);
+
+        random_move_monster(map, monster_node, player);
+
+        return;
+    }
+
+    while (v->prev_vertex != start_vertex) {
+        v = v->prev_vertex;
+    }
+
+    enum direction next_dir = direction_get_from_coordinates(start_vertex->x, start_vertex->y, v->x, v->y);
+
+    if (map_can_monster_move(map, player, monster_node, next_dir)) {
+        if (map_will_monster_meet_player(monster_node, player, next_dir)) {
+            map_monster_meeting_player(monster_node, player, next_dir);
+        } else {
+            monster_node_move(monster_node, next_dir);
+        }
+    }
+
+    graph_free(graph);
 }

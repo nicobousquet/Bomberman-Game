@@ -13,9 +13,10 @@ struct monster_node {
     enum direction direction; /**< Current direction of the monster node */
     struct timer *timer; /**< Timer for the monster node */
     struct monster_node *next; /**< Pointer to the next monster node */
+    enum monster_strategy strategy; /**< The strategy of the monster (RANDOM, DIJKSTRA) */
 };
 
-struct monster_node *monster_node_new(int x, int y) {
+struct monster_node *monster_node_new(int x, int y, enum monster_strategy strategy) {
 
     struct monster_node *monster_node = malloc(sizeof(struct monster_node));
 
@@ -31,6 +32,7 @@ struct monster_node *monster_node_new(int x, int y) {
     monster_node_set_direction(monster_node, WEST);
     monster_node->timer = timer_new();
     timer_start(monster_node->timer, DURATION_MONSTER_MOVE);
+    monster_node->strategy = strategy;
     monster_node->next = NULL;
 
     return monster_node;
@@ -87,6 +89,11 @@ void monster_node_set_x(struct monster_node *monster_node, int x) {
 void monster_node_set_y(struct monster_node *monster_node, int y) {
     assert(monster_node);
     monster_node->y = y;
+}
+
+enum monster_strategy monster_node_get_strategy(struct monster_node *monster_node) {
+    assert(monster_node);
+    return monster_node->strategy;
 }
 
 struct monster_node *monster_node_get_next(struct monster_node *monster_node) {
