@@ -83,7 +83,9 @@ void game_free(struct game *game) {
 
     free(game->list_maps);
     sprites_free(game->sprites);
-    SDL_FreeSurface(game->window);
+    // game->window is the SDL video surface returned by SDL_SetVideoMode:
+    // it is owned by SDL and released by SDL_Quit(), so it must not be freed
+    // with SDL_FreeSurface here.
     free(game);
 }
 
