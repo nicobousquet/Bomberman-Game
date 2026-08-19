@@ -1,7 +1,6 @@
 #include "../include/random.h"
 #include "../include/constant.h"
 #include <assert.h>
-#include <time.h>
 
 void random_move_monster(struct map *map, struct monster_node *monster, struct player *player) {
     assert(map);
@@ -11,10 +10,6 @@ void random_move_monster(struct map *map, struct monster_node *monster, struct p
     timer_update(monster_node_get_timer(monster));
 
     if (timer_is_over(monster_node_get_timer(monster)) == 1) {
-        static int i = 0;
-
-        srand(time(NULL) + i++);
-
         int visited_directions[NUM_DIRECTIONS] = {0, 0, 0, 0};
         while (visited_directions[NORTH] != 1 || visited_directions[SOUTH] != 1 || visited_directions[EAST] != 1 || visited_directions[WEST] != 1) {
             enum direction directions[NUM_DIRECTIONS] = {NORTH, SOUTH, EAST, WEST};

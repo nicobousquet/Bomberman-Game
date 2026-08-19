@@ -5,7 +5,6 @@
 #include <dijkstra.h>
 #include <random.h>
 #include <stdlib.h>
-#include <time.h>
 
 /**
  * @brief Macro to calculate the index of a cell in the map given its row and column.
@@ -367,10 +366,6 @@ static void set_bonus(struct map *map, int x, int y) {
     enum bonus_type bonus_type = map_get_cell_value(map, x, y) & 0x0f;
 
     if ((bonus_type & 0x0e) == RANDOM) {
-        static int i = 0;
-
-        srand(time(NULL) + i++);
-
         enum bonus_type random_bonuses[NUM_BONUS_TYPES] = {
                 BONUS_BOMB_RANGE_DEC, BONUS_BOMB_RANGE_INC,
                 BONUS_BOMB_NB_DEC, BONUS_BOMB_NB_INC,

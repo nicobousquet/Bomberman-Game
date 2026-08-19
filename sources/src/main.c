@@ -3,6 +3,7 @@
 #include "../include/constant.h"
 #include "../include/timer.h"
 #include <stdlib.h>
+#include <time.h>
 
 int main(int argc, char *argv[]) {
 
@@ -10,6 +11,9 @@ int main(int argc, char *argv[]) {
         error("Can't init SDL:  %s\n", SDL_GetError());
         exit(EXIT_FAILURE);
     }
+
+    // Seed the random generator once for the whole program.
+    srand(time(NULL));
 
     struct game *game = NULL;
 
