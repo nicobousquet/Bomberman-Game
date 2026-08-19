@@ -110,12 +110,27 @@ void map_write(struct map *map, FILE *file) {
     assert(map);
     assert(file);
 
-    fwrite(map, sizeof(struct map), 1, file);
+    fwrite(&map->width, sizeof(map->width), 1, file);
+    fwrite(&map->height, sizeof(map->height), 1, file);
     fwrite(map->grid, map->width * map->height, 1, file);
+
+    int num_bombs = 0;
+    for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
+        num_bombs++;
+    }
+
+    fwrite(&num_bombs, sizeof(num_bombs), 1, file);
 
     for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
         bomb_node_write(current, file);
     }
+
+    int num_monsters = 0;
+    for (struct monster_node *current = map->monster_head; current != NULL; current = monster_node_get_next(current)) {
+        num_monsters++;
+    }
+
+    fwrite(&num_monsters, sizeof(num_monsters), 1, file);
 
     for (struct monster_node *current = map->monster_head; current != NULL; current = monster_node_get_next(current)) {
         monster_node_write(current, file);
@@ -132,7 +147,10 @@ struct map *map_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(map, sizeof(struct map), 1, file);
+    memset(map, 0, sizeof(struct map));
+
+    fread(&map->width, sizeof(map->width), 1, file);
+    fread(&map->height, sizeof(map->height), 1, file);
 
     map->grid = malloc(sizeof(unsigned char) * map->width * map->height);
 
@@ -143,22 +161,21 @@ struct map *map_read(FILE *file) {
 
     fread(map->grid, map->width * map->height, 1, file);
 
-    if (map->bomb_head != NULL) {
+    map->bomb_head = NULL;
+    map->monster_head = NULL;
 
-        map->bomb_head = bomb_node_read(file);
+    int num_bombs = 0;
+    fread(&num_bombs, sizeof(num_bombs), 1, file);
 
-        for (struct bomb_node *current = map->bomb_head; bomb_node_get_next(current) != NULL; current = bomb_node_get_next(current)) {
-            bomb_node_set_next(current, bomb_node_read(file));
-        }
+    for (int i = 0; i < num_bombs; i++) {
+        map_add_bomb_node(map, bomb_node_read(file));
     }
 
-    if (map->monster_head != NULL) {
+    int num_monsters = 0;
+    fread(&num_monsters, sizeof(num_monsters), 1, file);
 
-        map->monster_head = monster_node_read(file);
-
-        for (struct monster_node *current = map->monster_head; monster_node_get_next(current) != NULL; current = monster_node_get_next(current)) {
-            monster_node_set_next(current, monster_node_read(file));
-        }
+    for (int i = 0; i < num_monsters; i++) {
+        map_add_monster_node(map, monster_node_read(file));
     }
 
     return map;

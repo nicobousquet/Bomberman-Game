@@ -50,7 +50,10 @@ void monster_node_write(struct monster_node *monster_node, FILE *file) {
     assert(monster_node);
     assert(file);
 
-    fwrite(monster_node, sizeof(struct monster_node), 1, file);
+    fwrite(&monster_node->x, sizeof(monster_node->x), 1, file);
+    fwrite(&monster_node->y, sizeof(monster_node->y), 1, file);
+    fwrite(&monster_node->direction, sizeof(monster_node->direction), 1, file);
+    fwrite(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
     timer_write(monster_node->timer, file);
 }
 
@@ -64,8 +67,14 @@ struct monster_node *monster_node_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(monster_node, sizeof(struct monster_node), 1, file);
+    memset(monster_node, 0, sizeof(struct monster_node));
 
+    fread(&monster_node->x, sizeof(monster_node->x), 1, file);
+    fread(&monster_node->y, sizeof(monster_node->y), 1, file);
+    fread(&monster_node->direction, sizeof(monster_node->direction), 1, file);
+    fread(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
+
+    monster_node->next = NULL;
     monster_node->timer = timer_read(file);
 
     return monster_node;

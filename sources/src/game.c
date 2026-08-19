@@ -91,7 +91,9 @@ void game_write(struct game *game, FILE *file) {
     assert(game);
     assert(file);
 
-    fwrite(game, sizeof(struct game), 1, file);
+    fwrite(&game->num_levels, sizeof(game->num_levels), 1, file);
+    fwrite(&game->current_level, sizeof(game->current_level), 1, file);
+    fwrite(&game->is_paused, sizeof(game->is_paused), 1, file);
 
     player_write(game->player, file);
 
@@ -110,7 +112,11 @@ struct game *game_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(game, sizeof(struct game), 1, file);
+    memset(game, 0, sizeof(struct game));
+
+    fread(&game->num_levels, sizeof(game->num_levels), 1, file);
+    fread(&game->current_level, sizeof(game->current_level), 1, file);
+    fread(&game->is_paused, sizeof(game->is_paused), 1, file);
 
     game->player = player_read(file);
 

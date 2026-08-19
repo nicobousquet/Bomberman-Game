@@ -56,7 +56,13 @@ void player_write(struct player *player, FILE *file) {
     assert(player);
     assert(file);
 
-    fwrite(player, sizeof(struct player), 1, file);
+    fwrite(&player->x, sizeof(player->x), 1, file);
+    fwrite(&player->y, sizeof(player->y), 1, file);
+    fwrite(&player->direction, sizeof(player->direction), 1, file);
+    fwrite(&player->num_bombs, sizeof(player->num_bombs), 1, file);
+    fwrite(&player->range_bombs, sizeof(player->range_bombs), 1, file);
+    fwrite(&player->num_lives, sizeof(player->num_lives), 1, file);
+    fwrite(&player->num_keys, sizeof(player->num_keys), 1, file);
     timer_write(player->timer_invincibility, file);
 }
 
@@ -70,7 +76,15 @@ struct player *player_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(player, sizeof(struct player), 1, file);
+    memset(player, 0, sizeof(struct player));
+
+    fread(&player->x, sizeof(player->x), 1, file);
+    fread(&player->y, sizeof(player->y), 1, file);
+    fread(&player->direction, sizeof(player->direction), 1, file);
+    fread(&player->num_bombs, sizeof(player->num_bombs), 1, file);
+    fread(&player->range_bombs, sizeof(player->range_bombs), 1, file);
+    fread(&player->num_lives, sizeof(player->num_lives), 1, file);
+    fread(&player->num_keys, sizeof(player->num_keys), 1, file);
 
     player->timer_invincibility = timer_read(file);
 

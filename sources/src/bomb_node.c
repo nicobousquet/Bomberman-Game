@@ -56,7 +56,13 @@ void bomb_node_write(struct bomb_node *bomb_node, FILE *file) {
     assert(bomb_node);
     assert(file);
 
-    fwrite(bomb_node, sizeof(struct bomb_node), 1, file);
+    fwrite(&bomb_node->x, sizeof(bomb_node->x), 1, file);
+    fwrite(&bomb_node->y, sizeof(bomb_node->y), 1, file);
+    fwrite(&bomb_node->state, sizeof(bomb_node->state), 1, file);
+    fwrite(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
+    fwrite(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
+    fwrite(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
+    fwrite(&bomb_node->west_range, sizeof(bomb_node->west_range), 1, file);
     timer_write(bomb_node->timer, file);
 }
 
@@ -70,8 +76,17 @@ struct bomb_node *bomb_node_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(bomb_node, sizeof(struct bomb_node), 1, file);
+    memset(bomb_node, 0, sizeof(struct bomb_node));
 
+    fread(&bomb_node->x, sizeof(bomb_node->x), 1, file);
+    fread(&bomb_node->y, sizeof(bomb_node->y), 1, file);
+    fread(&bomb_node->state, sizeof(bomb_node->state), 1, file);
+    fread(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
+    fread(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
+    fread(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
+    fread(&bomb_node->west_range, sizeof(bomb_node->west_range), 1, file);
+
+    bomb_node->next = NULL;
     bomb_node->timer = timer_read(file);
 
     return bomb_node;
