@@ -2,6 +2,7 @@
 #include "../include/random.h"
 #include "../include/bfs.h"
 #include "../include/constant.h"
+#include "../include/sound.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -232,6 +233,8 @@ static void change_current_level(struct game *game, int level) {
 
     game_set_current_level(game, level);
 
+    sound_play(SOUND_LEVEL);
+
     player_set_num_bombs(game_get_player(game), NUM_BOMBS_MAX);
 
     game->window = window_create(SIZE_BLOC * map_get_width(game_get_current_map(game)), SIZE_BLOC * map_get_height(game_get_current_map(game)) + BANNER_HEIGHT + LINE_HEIGHT);
@@ -256,7 +259,7 @@ static void save_game(struct game *game) {
     }
 }
 
-static int input_keyboard(struct game *game) {
+static enum game_status input_keyboard(struct game *game) {
     assert(game);
 
     SDL_Event event = {0};
@@ -271,7 +274,7 @@ static int input_keyboard(struct game *game) {
             switch (event.type) {
 
                 case SDL_QUIT:
-                    return 1;
+                    return GAME_QUIT;
 
                 case SDL_KEYDOWN: {
                     switch (event.key.keysym.sym) {
@@ -280,7 +283,7 @@ static int input_keyboard(struct game *game) {
                         case SDLK_s:
                             if (event.key.keysym.mod & KMOD_CTRL) {
                                 save_game(game);
-                                return 1;
+                                return GAME_QUIT;
                             }
 
                             break;
@@ -302,7 +305,7 @@ static int input_keyboard(struct game *game) {
             switch (event.type) {
 
                 case SDL_QUIT:
-                    return 1;
+                    return GAME_QUIT;
 
                 case SDL_KEYDOWN: {
                     switch (event.key.keysym.sym) {
@@ -311,7 +314,7 @@ static int input_keyboard(struct game *game) {
                         case SDLK_s:
                             if (event.key.keysym.mod & KMOD_CTRL) {
                                 save_game(game);
-                                return 1;
+                                return GAME_QUIT;
                             }
 
                             break;
@@ -369,6 +372,7 @@ static int input_keyboard(struct game *game) {
                                     // opening the door
                                     map_set_cell_value(map, x_next_player, y_next_player, type & 0xfe);
                                     player_dec_num_keys(player);
+                                    sound_play(SOUND_DOOR);
                                 }
                             }
 
@@ -398,7 +402,7 @@ static int input_keyboard(struct game *game) {
                             printf(" >>>>>>>>>>>>>  YOU WON!!!  <<<<<<<<<<<<<\n");
                             printf("==========================================\n");
 
-                            return 1;
+                            return GAME_WON;
                         }
                     }
 
@@ -411,10 +415,10 @@ static int input_keyboard(struct game *game) {
         }
     }
 
-    return 0;
+    return GAME_RUNNING;
 }
 
-int game_update(struct game *game) {
+enum game_status game_update(struct game *game) {
     assert(game);
 
     struct map *map = game_get_current_map(game);
@@ -425,8 +429,10 @@ int game_update(struct game *game) {
 
     assert(player);
 
-    if (input_keyboard(game)) {
-        return 1;
+    enum game_status status = input_keyboard(game);
+
+    if (status != GAME_RUNNING) {
+        return status;
     }
 
     if (!game->is_paused) {
@@ -439,8 +445,8 @@ int game_update(struct game *game) {
         printf(" >>>>>>>>>>>>>  YOU LOST!!!  <<<<<<<<<<<<<\n");
         printf("===========================================\n");
 
-        return 1;
+        return GAME_LOST;
     }
 
-    return 0;
+    return GAME_RUNNING;
 }

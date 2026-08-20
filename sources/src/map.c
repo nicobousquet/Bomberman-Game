@@ -1,5 +1,6 @@
 #include "../include/map.h"
 #include "../include/constant.h"
+#include "../include/sound.h"
 #include <unistd.h>
 #include <assert.h>
 #include <bfs.h>
@@ -361,6 +362,7 @@ void map_set_bomb(struct map *map, struct player *player) {
     if (player_get_num_bomb(player) > 0) {
         map_add_bomb_node(map, bomb_node_new(player_get_x(player), player_get_y(player), player_get_range_bombs(player)));
         player_dec_num_bomb(player);
+        sound_play(SOUND_BOMB);
     }
 }
 
@@ -533,6 +535,8 @@ void map_update_bombs(struct map *map, struct player *player) {
                 break;
 
             case EXPLODING:
+                sound_play(SOUND_EXPLOSION);
+
                 if (is_explosion_reaching_player(bomb_node_get_x(current), bomb_node_get_y(current), player)) {
                     player_dec_num_lives(player);
                 }
@@ -654,6 +658,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
         case CELL_BONUS:
             player_get_bonus(player, cell & 0x0f);
             map_set_cell_value(map, next_x, next_y, CELL_EMPTY);
+            sound_play(SOUND_BONUS);
 
             break;
 
@@ -667,6 +672,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
         case CELL_KEY:
             player_inc_num_keys(player);
             map_set_cell_value(map, next_x, next_y, CELL_EMPTY);
+            sound_play(SOUND_KEY);
 
             break;
 

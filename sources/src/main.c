@@ -1,5 +1,6 @@
 #include "../include/game.h"
 #include "../include/menu.h"
+#include "../include/sound.h"
 #include "../include/window.h"
 #include "../include/misc.h"
 #include "../include/constant.h"
@@ -17,10 +18,11 @@ int main(int argc, char *argv[]) {
     // Seed the random generator once for the whole program.
     srand(time(NULL));
 
-    struct game *game = NULL;
+    sound_init();
+    sound_play_music();
 
     // Welcome menu: offer "Continue" only when a saved game exists.
-    SDL_Surface *menu_window = window_create(MENU_WIDTH, MENU_HEIGHT);
+    SDL_Surface *window = window_create(MENU_WIDTH, MENU_HEIGHT);
 
     FILE *save_probe = fopen(BACKUP_FILE, "rb");
     int has_save = (save_probe != NULL);
@@ -29,44 +31,67 @@ int main(int argc, char *argv[]) {
         fclose(save_probe);
     }
 
-    enum menu_choice choice = menu_run(menu_window, has_save);
+    enum menu_choice choice = menu_run(window, has_save);
 
     if (choice == MENU_QUIT) {
+        sound_free();
         SDL_Quit();
         return EXIT_SUCCESS;
-    }
-
-    if (choice == MENU_CONTINUE) {
-        FILE *backup_file = fopen(BACKUP_FILE, "rb");
-        game = game_read(backup_file);
-        fclose(backup_file);
-        remove(BACKUP_FILE);
-    } else {
-        game = game_new();
     }
 
     SDL_EnableKeyRepeat(SDL_DEFAULT_REPEAT_DELAY, SDL_DEFAULT_REPEAT_INTERVAL);
 
     int ideal_duration = 1000 / DEFAULT_GAME_FPS;
-
     struct timer *timer = timer_new();
-    int done = 0;
 
-    while (!done) {
-        timer_start(timer, ideal_duration);
+    int continue_save = (choice == MENU_CONTINUE);
+    int running = 1;
 
-        done = game_update(game);
-        game_display(game);
+    while (running) {
 
-        timer_update(timer);
-        if (timer_is_over(timer) == 0) {
-            SDL_Delay(timer_get_remaining(timer));
+        struct game *game;
+
+        if (continue_save) {
+            FILE *backup_file = fopen(BACKUP_FILE, "rb");
+            game = game_read(backup_file);
+            fclose(backup_file);
+            remove(BACKUP_FILE);
+        } else {
+            game = game_new();
+        }
+
+        continue_save = 0; // replays always start a fresh game
+
+        enum game_status status = GAME_RUNNING;
+
+        while (status == GAME_RUNNING) {
+            timer_start(timer, ideal_duration);
+
+            status = game_update(game);
+            game_display(game);
+
+            timer_update(timer);
+            if (timer_is_over(timer) == 0) {
+                SDL_Delay(timer_get_remaining(timer));
+            }
+        }
+
+        game_free(game);
+
+        if (status == GAME_QUIT) {
+            running = 0;
+        } else {
+            // Show the victory/defeat screen and offer to replay or quit.
+            window = window_create(MENU_WIDTH, MENU_HEIGHT);
+
+            if (end_screen_run(window, status == GAME_WON) != MENU_NEW_GAME) {
+                running = 0;
+            }
         }
     }
 
     timer_free(timer);
-    game_free(game);
-
+    sound_free();
     SDL_Quit();
 
     return EXIT_SUCCESS;

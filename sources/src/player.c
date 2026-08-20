@@ -3,6 +3,7 @@
 #include "../include/window.h"
 #include "../include/constant.h"
 #include "../include/timer.h"
+#include "../include/sound.h"
 #include <assert.h>
 #include <stdlib.h>
 
@@ -174,6 +175,7 @@ void player_dec_num_lives(struct player *player) {
     if (player->num_lives > 0 && timer_is_over(player->timer_invincibility) == 1) {
         player->num_lives--;
         timer_start(player->timer_invincibility, DURATION_PLAYER_INVINCIBILITY);
+        sound_play(SOUND_HIT);
     }
 }
 

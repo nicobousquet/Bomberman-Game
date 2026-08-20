@@ -21,4 +21,13 @@ enum menu_choice {
  */
 enum menu_choice menu_run(SDL_Surface *window, int has_save);
 
+/**
+ * @brief Run the end-of-game screen (victory or defeat) until the player picks
+ * to replay or quit.
+ * @param window The window to draw the screen on.
+ * @param victory Non-zero for the victory screen, zero for the defeat screen.
+ * @return MENU_NEW_GAME to replay, MENU_QUIT to quit.
+ */
+enum menu_choice end_screen_run(SDL_Surface *window, int victory);
+
 #endif /* MENU_H */

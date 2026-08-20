@@ -57,10 +57,20 @@ void game_set_current_level(struct game *game, int level);
 void game_display(struct game *game);
 
 /**
+ * @brief The outcome of a game update tick.
+ */
+enum game_status {
+    GAME_RUNNING, /**< The game continues. */
+    GAME_WON,     /**< The player reached the princess. */
+    GAME_LOST,    /**< The player ran out of lives. */
+    GAME_QUIT     /**< The player quit or saved the game. */
+};
+
+/**
  * @brief Update the game state.
  * @param game A pointer to the game.
- * @return 1 if game is over, 0 otherwise.
+ * @return The status of the game after this update tick.
  */
-int game_update(struct game *game);
+enum game_status game_update(struct game *game);
 
 #endif /* GAME_H */

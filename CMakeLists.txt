@@ -22,5 +22,5 @@ file(GLOB SOURCES CONFIGURE_DEPENDS "sources/src/*.c")
 # Ajout des fichiers sources automatiquement trouvés
 add_executable(Bomberman_Game ${SOURCES})
 
-# Lien avec SDL 1.2 et SDL_image
-target_link_libraries(Bomberman_Game ${SDL_LIBRARY} ${SDL_IMAGE_LIBRARY})
+# Lien avec SDL 1.2, SDL_image et la lib math (m, pour la synthese audio)
+target_link_libraries(Bomberman_Game ${SDL_LIBRARY} ${SDL_IMAGE_LIBRARY} m)
