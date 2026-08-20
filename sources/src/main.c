@@ -1,4 +1,6 @@
 #include "../include/game.h"
+#include "../include/menu.h"
+#include "../include/window.h"
 #include "../include/misc.h"
 #include "../include/constant.h"
 #include "../include/timer.h"
@@ -17,9 +19,25 @@ int main(int argc, char *argv[]) {
 
     struct game *game = NULL;
 
-    FILE *backup_file = fopen(BACKUP_FILE, "rb");
+    // Welcome menu: offer "Continue" only when a saved game exists.
+    SDL_Surface *menu_window = window_create(MENU_WIDTH, MENU_HEIGHT);
 
-    if (backup_file) {
+    FILE *save_probe = fopen(BACKUP_FILE, "rb");
+    int has_save = (save_probe != NULL);
+
+    if (save_probe) {
+        fclose(save_probe);
+    }
+
+    enum menu_choice choice = menu_run(menu_window, has_save);
+
+    if (choice == MENU_QUIT) {
+        SDL_Quit();
+        return EXIT_SUCCESS;
+    }
+
+    if (choice == MENU_CONTINUE) {
+        FILE *backup_file = fopen(BACKUP_FILE, "rb");
         game = game_read(backup_file);
         fclose(backup_file);
         remove(BACKUP_FILE);

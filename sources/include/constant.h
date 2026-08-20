@@ -22,6 +22,16 @@
 #define BANNER_HEIGHT 40
 
 /**
+ * @brief Width (in pixels) of the welcome menu window.
+ */
+#define MENU_WIDTH 640
+
+/**
+ * @brief Height (in pixels) of the welcome menu window.
+ */
+#define MENU_HEIGHT 480
+
+/**
  * @brief Default frames per second for the game.
  */
 #define DEFAULT_GAME_FPS 30
