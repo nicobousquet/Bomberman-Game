@@ -397,11 +397,6 @@ static enum game_status input_keyboard(struct game *game) {
                             }
 
                         } else if (cell == (CELL_SCENERY | SCENERY_PRINCESS)) {
-
-                            printf("==========================================\n");
-                            printf(" >>>>>>>>>>>>>  YOU WON!!!  <<<<<<<<<<<<<\n");
-                            printf("==========================================\n");
-
                             return GAME_WON;
                         }
                     }
@@ -441,10 +436,6 @@ enum game_status game_update(struct game *game) {
     }
 
     if (player_get_num_lives(player) == 0) {
-        printf("===========================================\n");
-        printf(" >>>>>>>>>>>>>  YOU LOST!!!  <<<<<<<<<<<<<\n");
-        printf("===========================================\n");
-
         return GAME_LOST;
     }
 
