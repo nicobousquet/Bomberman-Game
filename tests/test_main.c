@@ -1,0 +1,33 @@
+#include <SDL/SDL.h>
+#include "test_framework.h"
+
+int tests_run = 0;
+int tests_failed = 0;
+
+void suite_direction(void);
+void suite_timer(void);
+void suite_player(void);
+void suite_bomb_node(void);
+void suite_monster_node(void);
+void suite_serialization(void);
+
+int main(void) {
+    /* The timer subsystem is enough for the logic under test: no window or
+     * audio device is opened, so the tests run headless. */
+    if (SDL_Init(SDL_INIT_TIMER) != 0) {
+        printf("SDL_Init(TIMER) a echoue: %s\n", SDL_GetError());
+        return 2;
+    }
+
+    RUN_SUITE(suite_direction);
+    RUN_SUITE(suite_timer);
+    RUN_SUITE(suite_player);
+    RUN_SUITE(suite_bomb_node);
+    RUN_SUITE(suite_monster_node);
+    RUN_SUITE(suite_serialization);
+
+    SDL_Quit();
+
+    printf("\n%d verifications, %d echec(s)\n", tests_run, tests_failed);
+    return tests_failed == 0 ? 0 : 1;
+}

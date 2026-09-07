@@ -9,3 +9,9 @@ sources/bin/
 
 # Game save
 backup/*.bin
+
+# Test artifacts
+tests/test_runner
+tests/*.gcda
+tests/*.gcno
+tests/*.gcov
