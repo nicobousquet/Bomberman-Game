@@ -9,7 +9,7 @@ SDLCFLAGS = `sdl-config  --cflags`
 SDLLDFLAGS = `sdl-config --libs` 
 
 CFLAGS = -Wall -Wextra -Wpedantic -O0 -g -std=gnu99 -I../include/ $(SDLCFLAGS)
-LDFLAGS = $(SDLLDFLAGS) -lSDL_image
+LDFLAGS = $(SDLLDFLAGS) -lSDL_image -lm
 
 SRC  = $(wildcard $(SRCDIR)/*.c)
 OBJ  = $(SRC:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
