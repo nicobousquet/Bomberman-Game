@@ -10,6 +10,8 @@ void suite_player(void);
 void suite_bomb_node(void);
 void suite_monster_node(void);
 void suite_serialization(void);
+void suite_map(void);
+void suite_bfs(void);
 
 int main(void) {
     /* The timer subsystem is enough for the logic under test: no window or
@@ -25,6 +27,8 @@ int main(void) {
     RUN_SUITE(suite_bomb_node);
     RUN_SUITE(suite_monster_node);
     RUN_SUITE(suite_serialization);
+    RUN_SUITE(suite_map);
+    RUN_SUITE(suite_bfs);
 
     SDL_Quit();
 

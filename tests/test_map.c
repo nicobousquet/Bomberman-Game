@@ -1,0 +1,196 @@
+#include "../sources/include/map.h"
+#include "../sources/include/player.h"
+#include "../sources/include/cell_types.h"
+#include "../sources/include/direction.h"
+#include "../sources/include/timer.h"
+#include "test_framework.h"
+
+#define FIX "fixtures/empty7.map"
+
+static struct map *load(void) {
+    return map_new(FIX);
+}
+
+static void test_dimensions_and_bounds(void) {
+    struct map *m = load();
+
+    CHECK_INT_EQ(map_get_width(m), 7, "width from fixture");
+    CHECK_INT_EQ(map_get_height(m), 7, "height from fixture");
+
+    CHECK_INT_EQ(map_is_inside(m, 0, 0), 1, "origin is inside");
+    CHECK_INT_EQ(map_is_inside(m, 6, 6), 1, "far corner is inside");
+    CHECK_INT_EQ(map_is_inside(m, -1, 0), 0, "negative x is outside");
+    CHECK_INT_EQ(map_is_inside(m, 7, 0), 0, "x == width is outside");
+    CHECK_INT_EQ(map_is_inside(m, 0, 7), 0, "y == height is outside");
+
+    map_free(m);
+}
+
+static void test_cell_get_set(void) {
+    struct map *m = load();
+
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_EMPTY, "fixture cell is empty");
+    map_set_cell_value(m, 3, 3, CELL_BOX);
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_BOX, "cell setter/getter round-trip");
+
+    map_free(m);
+}
+
+static void test_move_empty_and_wall(void) {
+    struct map *m = load();
+    struct player *p = player_new(1, 1, 5);
+
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "move into empty cell succeeds");
+    CHECK_INT_EQ(player_get_x(p), 2, "player advanced east");
+
+    map_set_cell_value(m, 3, 1, CELL_SCENERY | SCENERY_STONE);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 0, "stone blocks the move");
+    CHECK_INT_EQ(player_get_x(p), 2, "player did not enter the stone");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_box_push(void) {
+    struct map *m = load();
+    struct player *p = player_new(1, 3, 5);
+
+    map_set_cell_value(m, 2, 3, CELL_BOX); /* box ahead, empty behind -> pushable */
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "pushable box is pushed");
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_BOX, "box moved one cell east");
+    CHECK_INT_EQ(map_get_cell_value(m, 2, 3), CELL_EMPTY, "old box cell cleared");
+    CHECK_INT_EQ(player_get_x(p), 2, "player took the box's former cell");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_box_not_pushable(void) {
+    /* Box backed by another box. */
+    struct map *m = load();
+    struct player *p = player_new(1, 3, 5);
+    map_set_cell_value(m, 2, 3, CELL_BOX);
+    map_set_cell_value(m, 3, 3, CELL_BOX);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 0, "box backed by a box is not pushable");
+    CHECK_INT_EQ(player_get_x(p), 1, "player stayed put");
+    CHECK_INT_EQ(map_get_cell_value(m, 2, 3), CELL_BOX, "front box unchanged");
+    player_free(p);
+    map_free(m);
+
+    /* Box backed by an indestructible wall. */
+    m = load();
+    p = player_new(1, 3, 5);
+    map_set_cell_value(m, 2, 3, CELL_BOX);
+    map_set_cell_value(m, 3, 3, CELL_SCENERY | SCENERY_STONE);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 0, "box backed by stone is not pushable");
+    player_free(p);
+    map_free(m);
+
+    /* Box against the border (destination out of bounds). */
+    m = load();
+    p = player_new(5, 3, 5);
+    map_set_cell_value(m, 6, 3, CELL_BOX);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 0, "box against the edge is not pushable");
+    player_free(p);
+    map_free(m);
+}
+
+static void test_items(void) {
+    struct map *m = load();
+    struct player *p = player_new(1, 1, 5);
+
+    map_set_cell_value(m, 2, 1, CELL_KEY);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "walk onto a key");
+    CHECK_INT_EQ(player_get_num_keys(p), 1, "key is collected");
+    CHECK_INT_EQ(map_get_cell_value(m, 2, 1), CELL_EMPTY, "key cell cleared");
+
+    map_set_cell_value(m, 3, 1, CELL_BONUS | BONUS_LIFE);
+    int lives = player_get_num_lives(p);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "walk onto a bonus");
+    CHECK_INT_EQ(player_get_num_lives(p), lives + 1, "life bonus applied");
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 1), CELL_EMPTY, "bonus cell cleared");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_doors(void) {
+    struct map *m = load();
+    struct player *p = player_new(1, 1, 5);
+
+    map_set_cell_value(m, 2, 1, CELL_DOOR | CLOSED);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 0, "closed door blocks the player");
+    CHECK_INT_EQ(player_get_x(p), 1, "player stayed before the closed door");
+
+    map_set_cell_value(m, 2, 1, CELL_DOOR | OPENED);
+    CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "open door lets the player through");
+    CHECK_INT_EQ(player_get_x(p), 2, "player stepped onto the open door");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_set_bomb(void) {
+    struct map *m = load();
+    struct player *p = player_new(2, 2, 3);
+
+    int before = player_get_num_bomb(p);
+    map_set_bomb(m, p);
+    CHECK(map_get_bomb_head(m) != NULL, "a bomb node was added");
+    CHECK_INT_EQ(player_get_num_bomb(p), before - 1, "bomb count decremented");
+
+    player_free(p);
+    map_free(m);
+}
+
+/* Drive the single bomb on the map through its full lifecycle to explosion. */
+static void drive_explosion(struct map *m, struct player *p) {
+    for (int i = 0; i < 12 && map_get_bomb_head(m) != NULL; i++) {
+        struct bomb_node *b = map_get_bomb_head(m);
+        timer_set_start_time(bomb_node_get_timer(b), -100000);
+        map_update_bombs(m, p);
+    }
+}
+
+static void test_destroyed_box_without_bonus_becomes_empty(void) {
+    struct map *m = load();
+    struct player *p = player_new(2, 2, 3); /* range 1 reaches the adjacent box */
+
+    map_set_cell_value(m, 3, 2, CELL_BOX); /* plain box: no bonus */
+    map_set_bomb(m, p);
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 2), CELL_EMPTY,
+                 "a destroyed plain box leaves an empty cell");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_destroyed_box_with_bonus_drops_it(void) {
+    struct map *m = load();
+    struct player *p = player_new(2, 2, 3);
+
+    map_set_cell_value(m, 3, 2, CELL_BOX | BONUS_LIFE);
+    map_set_bomb(m, p);
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 2), CELL_BONUS | BONUS_LIFE,
+                 "a destroyed box drops its encoded bonus");
+
+    player_free(p);
+    map_free(m);
+}
+
+void suite_map(void) {
+    test_dimensions_and_bounds();
+    test_cell_get_set();
+    test_move_empty_and_wall();
+    test_box_push();
+    test_box_not_pushable();
+    test_items();
+    test_doors();
+    test_set_bomb();
+    test_destroyed_box_without_bonus_becomes_empty();
+    test_destroyed_box_with_bonus_drops_it();
+}

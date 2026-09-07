@@ -25,11 +25,19 @@ test:
 	$(CC) $(CFLAGS) $(TEST_SRC) $(GAME_SRC) $(LDFLAGS) -o $(RUNNER)
 	./$(RUNNER)
 
-# Best-effort line coverage of the game sources via gcov.
+# Line coverage of the logic modules via gcov. Sources are compiled to object
+# files in this directory so the .gcno files land where gcov can find them.
+LOGIC_MODULES = direction timer player bomb_node monster_node map bfs random
+
 coverage:
-	$(CC) $(CFLAGS) --coverage $(TEST_SRC) $(GAME_SRC) $(LDFLAGS) -o $(RUNNER)
+	$(CC) $(CFLAGS) --coverage -c $(TEST_SRC) $(GAME_SRC)
+	$(CC) --coverage *.o $(LDFLAGS) -o $(RUNNER)
 	./$(RUNNER)
-	gcov -o . $(GAME_SRC) | grep -A1 "File '.*/src/" || true
+	@echo "=== Couverture (lignes) des modules de logique ==="
+	@for f in $(LOGIC_MODULES); do \
+		pct=$$(gcov -n $$f.c 2>/dev/null | grep -m1 "Lines executed" | sed 's/.*:\([0-9.]*\)%.*/\1/'); \
+		printf "  %-16s %s%%\n" "$$f.c" "$${pct:-n/a}"; \
+	done
 
 clean:
-	rm -f $(RUNNER) *.gcda *.gcno *.gcov
+	rm -f $(RUNNER) *.o *.gcda *.gcno *.gcov
