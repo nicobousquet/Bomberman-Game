@@ -6,6 +6,7 @@
 #include "../sources/include/events.h"
 #include "../sources/include/view.h"
 #include "../sources/include/constant.h"
+#include "../sources/include/misc.h"
 #include "test_framework.h"
 #include <SDL/SDL.h>
 #include <stdlib.h>
@@ -253,7 +254,7 @@ static void test_pause_freezes_bombs(void) {
 
 /* ---- saving and loading ---- */
 
-/* Offsets in a save file: "BMBR", version, then the game fields (ints). */
+/* Offsets in a save file: "BMBR", version, then the game fields (4-byte ints). */
 #define SAVE_MAGIC_OFFSET 0
 #define SAVE_VERSION_OFFSET 4
 #define SAVE_NUM_LEVELS_OFFSET 8
@@ -262,7 +263,7 @@ static void test_pause_freezes_bombs(void) {
 
 static void patch_save_int(FILE *f, long offset, int value) {
     fseek(f, offset, SEEK_SET);
-    fwrite(&value, sizeof(value), 1, f);
+    write_int(f, value);
     rewind(f);
 }
 

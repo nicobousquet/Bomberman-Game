@@ -50,12 +50,12 @@ void monster_node_write(struct monster_node *monster_node, FILE *file) {
     assert(monster_node);
     assert(file);
 
-    fwrite(&monster_node->x, sizeof(monster_node->x), 1, file);
-    fwrite(&monster_node->y, sizeof(monster_node->y), 1, file);
-    fwrite(&monster_node->home_x, sizeof(monster_node->home_x), 1, file);
-    fwrite(&monster_node->home_y, sizeof(monster_node->home_y), 1, file);
-    fwrite(&monster_node->direction, sizeof(monster_node->direction), 1, file);
-    fwrite(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
+    write_int(file, monster_node->x);
+    write_int(file, monster_node->y);
+    write_int(file, monster_node->home_x);
+    write_int(file, monster_node->home_y);
+    write_int(file, monster_node->direction);
+    write_int(file, monster_node->strategy);
     timer_write(monster_node->timer, file);
 }
 
@@ -66,15 +66,18 @@ struct monster_node *monster_node_read(FILE *file) {
 
     memset(monster_node, 0, sizeof(struct monster_node));
 
+    int direction = 0; // read as saved ints, then checked before becoming enums
+    int strategy = 0;
+
     // Positions are checked by the map, which knows its own size.
-    int is_valid = read_value(file, &monster_node->x, sizeof(monster_node->x))
-                   && read_value(file, &monster_node->y, sizeof(monster_node->y))
-                   && read_value(file, &monster_node->home_x, sizeof(monster_node->home_x))
-                   && read_value(file, &monster_node->home_y, sizeof(monster_node->home_y))
-                   && read_value(file, &monster_node->direction, sizeof(monster_node->direction))
-                   && read_value(file, &monster_node->strategy, sizeof(monster_node->strategy))
-                   && monster_node->direction >= NORTH && monster_node->direction <= WEST
-                   && monster_node->strategy >= RANDOM_STRATEGY && monster_node->strategy <= GUARD_STRATEGY
+    int is_valid = read_int(file, &monster_node->x)
+                   && read_int(file, &monster_node->y)
+                   && read_int(file, &monster_node->home_x)
+                   && read_int(file, &monster_node->home_y)
+                   && read_int(file, &direction)
+                   && read_int(file, &strategy)
+                   && direction >= NORTH && direction <= WEST
+                   && strategy >= RANDOM_STRATEGY && strategy <= GUARD_STRATEGY
                    && (monster_node->timer = timer_read(file)) != NULL;
 
     if (!is_valid) {
@@ -82,6 +85,8 @@ struct monster_node *monster_node_read(FILE *file) {
         return NULL;
     }
 
+    monster_node->direction = direction;
+    monster_node->strategy = strategy;
     monster_node->next = NULL;
 
     return monster_node;

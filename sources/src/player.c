@@ -52,13 +52,13 @@ void player_write(struct player *player, FILE *file) {
     assert(player);
     assert(file);
 
-    fwrite(&player->x, sizeof(player->x), 1, file);
-    fwrite(&player->y, sizeof(player->y), 1, file);
-    fwrite(&player->direction, sizeof(player->direction), 1, file);
-    fwrite(&player->num_bombs, sizeof(player->num_bombs), 1, file);
-    fwrite(&player->range_bombs, sizeof(player->range_bombs), 1, file);
-    fwrite(&player->num_lives, sizeof(player->num_lives), 1, file);
-    fwrite(&player->num_keys, sizeof(player->num_keys), 1, file);
+    write_int(file, player->x);
+    write_int(file, player->y);
+    write_int(file, player->direction);
+    write_int(file, player->num_bombs);
+    write_int(file, player->range_bombs);
+    write_int(file, player->num_lives);
+    write_int(file, player->num_keys);
     timer_write(player->timer_invincibility, file);
 }
 
@@ -69,15 +69,17 @@ struct player *player_read(FILE *file) {
 
     memset(player, 0, sizeof(struct player));
 
+    int direction = 0; // read as a saved int, then checked before becoming a direction
+
     // Position is checked by the game, which knows the current map.
-    int is_valid = read_value(file, &player->x, sizeof(player->x))
-                   && read_value(file, &player->y, sizeof(player->y))
-                   && read_value(file, &player->direction, sizeof(player->direction))
-                   && read_value(file, &player->num_bombs, sizeof(player->num_bombs))
-                   && read_value(file, &player->range_bombs, sizeof(player->range_bombs))
-                   && read_value(file, &player->num_lives, sizeof(player->num_lives))
-                   && read_value(file, &player->num_keys, sizeof(player->num_keys))
-                   && player->direction >= NORTH && player->direction <= WEST
+    int is_valid = read_int(file, &player->x)
+                   && read_int(file, &player->y)
+                   && read_int(file, &direction)
+                   && read_int(file, &player->num_bombs)
+                   && read_int(file, &player->range_bombs)
+                   && read_int(file, &player->num_lives)
+                   && read_int(file, &player->num_keys)
+                   && direction >= NORTH && direction <= WEST
                    && player->num_bombs >= 0 && player->num_bombs <= NUM_BOMBS_MAX
                    && player->range_bombs >= 1 && player->range_bombs <= RANGE_BOMBS_MAX
                    && player->num_lives >= 1 && player->num_lives <= NUM_LIVES_MAX
@@ -89,6 +91,7 @@ struct player *player_read(FILE *file) {
         return NULL;
     }
 
+    player->direction = direction;
     return player;
 }
 

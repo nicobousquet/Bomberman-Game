@@ -5,8 +5,10 @@
 #include "../sources/include/cell_types.h"
 #include "../sources/include/direction.h"
 #include "../sources/include/map.h"
+#include "../sources/include/misc.h"
 #include "test_framework.h"
 #include <stdio.h>
+#include <string.h>
 
 #define FIX_MAP "fixtures/empty7.map"
 
@@ -36,7 +38,7 @@ static FILE *truncated_copy(FILE *src, long length) {
 /* Overwrites the int stored at `offset`, then rewinds. */
 static void patch_int(FILE *f, long offset, int value) {
     fseek(f, offset, SEEK_SET);
-    fwrite(&value, sizeof(value), 1, f);
+    write_int(f, value);
     rewind(f);
 }
 
@@ -309,7 +311,86 @@ static void test_items_outside_the_map_are_rejected(void) {
     fclose(f);
 }
 
+/* ---- the save format does not depend on the machine ---- */
+
+/* Bytes written by write_int(value), compared with `expected`. */
+static int writes_bytes(int value, const unsigned char expected[SAVED_INT_SIZE]) {
+    FILE *f = tmpfile();
+    unsigned char bytes[SAVED_INT_SIZE + 1] = {0};
+
+    write_int(f, value);
+    rewind(f);
+    size_t length = fread(bytes, 1, sizeof(bytes), f);
+    fclose(f);
+
+    return length == SAVED_INT_SIZE && memcmp(bytes, expected, SAVED_INT_SIZE) == 0;
+}
+
+static void test_ints_are_saved_in_little_endian(void) {
+    const unsigned char positive[] = {0x04, 0x03, 0x02, 0x01};
+    const unsigned char negative[] = {0xfe, 0xff, 0xff, 0xff};
+
+    CHECK_INT_EQ(SAVED_INT_SIZE, 4, "a saved int takes 4 bytes");
+    CHECK(writes_bytes(0x01020304, positive), "an int is saved low byte first");
+    CHECK(writes_bytes(-2, negative), "a negative int is saved in two's complement");
+
+    FILE *f = tmpfile();
+    int value = 0;
+    fwrite(negative, 1, sizeof(negative), f);
+    fwrite(positive, 1, sizeof(positive), f);
+    rewind(f);
+    CHECK(read_int(f, &value) && value == -2, "a negative int is read back");
+    CHECK(read_int(f, &value) && value == 0x01020304, "a positive int is read back");
+    CHECK(!read_int(f, &value), "nothing left to read: refused");
+    fclose(f);
+
+    f = tmpfile();
+    fwrite(positive, 1, 3, f);
+    rewind(f);
+    CHECK(!read_int(f, &value), "a truncated int is refused");
+    fclose(f);
+}
+
+/* Length of what was written in f, which is then closed. */
+static long written_length(FILE *f) {
+    long length = file_length(f);
+
+    fclose(f);
+
+    return length;
+}
+
+static void test_records_have_a_fixed_size(void) {
+    struct timer *t = timer_new();
+    struct player *p = player_new(1, 1, 1);
+    struct bomb_node *b = bomb_node_new(1, 1, 1);
+    struct monster_node *m = monster_node_new(1, 1, RANDOM_STRATEGY);
+
+    FILE *f = tmpfile();
+    timer_write(t, f);
+    CHECK_INT_EQ(written_length(f), 3 * SAVED_INT_SIZE, "a timer takes 3 ints");
+
+    f = tmpfile();
+    player_write(p, f);
+    CHECK_INT_EQ(written_length(f), (7 + 3) * SAVED_INT_SIZE, "a player takes 7 ints and its timer");
+
+    f = tmpfile();
+    bomb_node_write(b, f);
+    CHECK_INT_EQ(written_length(f), (9 + 3) * SAVED_INT_SIZE, "a bomb takes 9 ints and its timer");
+
+    f = tmpfile();
+    monster_node_write(m, f);
+    CHECK_INT_EQ(written_length(f), (6 + 3) * SAVED_INT_SIZE, "a monster takes 6 ints and its timer");
+
+    timer_free(t);
+    player_free(p);
+    bomb_node_free(b);
+    monster_node_free(m);
+}
+
 void suite_serialization(void) {
+    test_ints_are_saved_in_little_endian();
+    test_records_have_a_fixed_size();
     test_timer_roundtrip();
     test_player_roundtrip();
     test_bomb_node_roundtrip();

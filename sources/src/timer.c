@@ -33,7 +33,10 @@ void timer_write(struct timer *timer, FILE *file) {
     assert(timer);
     assert(file);
 
-    fwrite(timer, sizeof(struct timer), 1, file);
+    // The start time is not saved: it is a date of this run of the program.
+    write_int(file, timer->duration);
+    write_int(file, timer->is_over);
+    write_int(file, timer->remaining);
 }
 
 struct timer *timer_read(FILE *file) {
@@ -41,7 +44,11 @@ struct timer *timer_read(FILE *file) {
 
     struct timer *timer = xmalloc(sizeof(struct timer));
 
-    if (fread(timer, sizeof(struct timer), 1, file) != 1
+    memset(timer, 0, sizeof(struct timer));
+
+    if (!read_int(file, &timer->duration)
+        || !read_int(file, &timer->is_over)
+        || !read_int(file, &timer->remaining)
         || timer->duration < 0
         || (timer->is_over != 0 && timer->is_over != 1)) {
         free(timer);

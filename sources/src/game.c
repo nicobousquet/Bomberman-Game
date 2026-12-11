@@ -13,7 +13,7 @@
 /** Save files start with this signature, then the format version. */
 #define SAVE_MAGIC "BMBR"
 #define SAVE_MAGIC_LENGTH 4
-#define SAVE_FORMAT_VERSION 1
+#define SAVE_FORMAT_VERSION 2 // 2: fixed-size little-endian ints (1 wrote raw memory)
 
 /** The save is written here first, then renamed over BACKUP_FILE. */
 #define BACKUP_TMP_FILE BACKUP_FILE ".tmp"
@@ -151,10 +151,10 @@ void game_write(struct game *game, FILE *file) {
     int version = SAVE_FORMAT_VERSION;
 
     fwrite(SAVE_MAGIC, SAVE_MAGIC_LENGTH, 1, file);
-    fwrite(&version, sizeof(version), 1, file);
-    fwrite(&game->num_levels, sizeof(game->num_levels), 1, file);
-    fwrite(&game->current_level, sizeof(game->current_level), 1, file);
-    fwrite(&game->is_paused, sizeof(game->is_paused), 1, file);
+    write_int(file, version);
+    write_int(file, game->num_levels);
+    write_int(file, game->current_level);
+    write_int(file, game->is_paused);
 
     player_write(game->player, file);
 
@@ -169,16 +169,16 @@ static int read_save_header(FILE *file) {
 
     return read_value(file, magic, SAVE_MAGIC_LENGTH)
            && memcmp(magic, SAVE_MAGIC, SAVE_MAGIC_LENGTH) == 0
-           && read_value(file, &version, sizeof(version))
+           && read_int(file, &version)
            && version == SAVE_FORMAT_VERSION;
 }
 
 // Reads levels, player and maps. Returns 0 if anything is missing or invalid;
 // what was read so far stays in `game`, for free_partial_game.
 static int read_game_state(struct game *game, FILE *file) {
-    if (!read_value(file, &game->num_levels, sizeof(game->num_levels))
-        || !read_value(file, &game->current_level, sizeof(game->current_level))
-        || !read_value(file, &game->is_paused, sizeof(game->is_paused))
+    if (!read_int(file, &game->num_levels)
+        || !read_int(file, &game->current_level)
+        || !read_int(file, &game->is_paused)
         || game->num_levels < 1 || game->num_levels > MAX_LEVELS
         || game->current_level < 0 || game->current_level >= game->num_levels
         || (game->is_paused != 0 && game->is_paused != 1)) {

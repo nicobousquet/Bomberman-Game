@@ -134,8 +134,8 @@ void map_write(struct map *map, FILE *file) {
     assert(map);
     assert(file);
 
-    fwrite(&map->width, sizeof(map->width), 1, file);
-    fwrite(&map->height, sizeof(map->height), 1, file);
+    write_int(file, map->width);
+    write_int(file, map->height);
     fwrite(map->grid, map->width * map->height, 1, file);
 
     int num_bombs = 0;
@@ -143,7 +143,7 @@ void map_write(struct map *map, FILE *file) {
         num_bombs++;
     }
 
-    fwrite(&num_bombs, sizeof(num_bombs), 1, file);
+    write_int(file, num_bombs);
 
     for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
         bomb_node_write(current, file);
@@ -154,7 +154,7 @@ void map_write(struct map *map, FILE *file) {
         num_monsters++;
     }
 
-    fwrite(&num_monsters, sizeof(num_monsters), 1, file);
+    write_int(file, num_monsters);
 
     for (struct monster_node *current = map->monster_head; current != NULL; current = monster_node_get_next(current)) {
         monster_node_write(current, file);
@@ -163,8 +163,8 @@ void map_write(struct map *map, FILE *file) {
 
 // Reads the dimensions and the cells. Returns 0 if they are missing or invalid.
 static int read_grid(struct map *map, FILE *file) {
-    if (!read_value(file, &map->width, sizeof(map->width))
-        || !read_value(file, &map->height, sizeof(map->height))
+    if (!read_int(file, &map->width)
+        || !read_int(file, &map->height)
         || !is_map_size_valid(map->width, map->height)) {
         return 0;
     }
@@ -186,7 +186,7 @@ static int read_grid(struct map *map, FILE *file) {
 
 // Reads a count of items (bombs or monsters): at most one per cell.
 static int read_count(struct map *map, FILE *file, int *count) {
-    return read_value(file, count, sizeof(*count)) && *count >= 0 && *count <= map->width * map->height;
+    return read_int(file, count) && *count >= 0 && *count <= map->width * map->height;
 }
 
 static int read_bombs(struct map *map, FILE *file) {

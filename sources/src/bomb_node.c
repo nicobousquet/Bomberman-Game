@@ -57,15 +57,15 @@ void bomb_node_write(struct bomb_node *bomb_node, FILE *file) {
     assert(bomb_node);
     assert(file);
 
-    fwrite(&bomb_node->x, sizeof(bomb_node->x), 1, file);
-    fwrite(&bomb_node->y, sizeof(bomb_node->y), 1, file);
-    fwrite(&bomb_node->state, sizeof(bomb_node->state), 1, file);
-    fwrite(&bomb_node->range, sizeof(bomb_node->range), 1, file);
-    fwrite(&bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned), 1, file);
-    fwrite(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
-    fwrite(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
-    fwrite(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
-    fwrite(&bomb_node->west_range, sizeof(bomb_node->west_range), 1, file);
+    write_int(file, bomb_node->x);
+    write_int(file, bomb_node->y);
+    write_int(file, bomb_node->state);
+    write_int(file, bomb_node->range);
+    write_int(file, bomb_node->is_player_owned);
+    write_int(file, bomb_node->north_range);
+    write_int(file, bomb_node->south_range);
+    write_int(file, bomb_node->east_range);
+    write_int(file, bomb_node->west_range);
     timer_write(bomb_node->timer, file);
 }
 
@@ -81,17 +81,19 @@ struct bomb_node *bomb_node_read(FILE *file) {
 
     memset(bomb_node, 0, sizeof(struct bomb_node));
 
+    int state = 0; // read as a saved int, then checked before becoming a bomb_state
+
     // Position is checked by the map, which knows its own size.
-    int is_valid = read_value(file, &bomb_node->x, sizeof(bomb_node->x))
-                   && read_value(file, &bomb_node->y, sizeof(bomb_node->y))
-                   && read_value(file, &bomb_node->state, sizeof(bomb_node->state))
-                   && read_value(file, &bomb_node->range, sizeof(bomb_node->range))
-                   && read_value(file, &bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned))
-                   && read_value(file, &bomb_node->north_range, sizeof(bomb_node->north_range))
-                   && read_value(file, &bomb_node->south_range, sizeof(bomb_node->south_range))
-                   && read_value(file, &bomb_node->east_range, sizeof(bomb_node->east_range))
-                   && read_value(file, &bomb_node->west_range, sizeof(bomb_node->west_range))
-                   && bomb_node->state >= DONE && bomb_node->state <= INIT
+    int is_valid = read_int(file, &bomb_node->x)
+                   && read_int(file, &bomb_node->y)
+                   && read_int(file, &state)
+                   && read_int(file, &bomb_node->range)
+                   && read_int(file, &bomb_node->is_player_owned)
+                   && read_int(file, &bomb_node->north_range)
+                   && read_int(file, &bomb_node->south_range)
+                   && read_int(file, &bomb_node->east_range)
+                   && read_int(file, &bomb_node->west_range)
+                   && state >= DONE && state <= INIT
                    && bomb_node->range >= 1 && bomb_node->range <= RANGE_BOMBS_MAX
                    && (bomb_node->is_player_owned == 0 || bomb_node->is_player_owned == 1)
                    && is_direction_range_valid(bomb_node, bomb_node->north_range)
@@ -105,6 +107,7 @@ struct bomb_node *bomb_node_read(FILE *file) {
         return NULL;
     }
 
+    bomb_node->state = state;
     bomb_node->next = NULL;
 
     return bomb_node;
