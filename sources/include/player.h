@@ -1,7 +1,9 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
-#include "sprites.h"
+#include "direction.h"
+#include "cell_types.h"
+#include <stdio.h>
 
 /**
  * @brief Creates a new player with a given number of available bombs.
@@ -137,12 +139,6 @@ void player_inc_num_keys(struct player *player);
  * @param player A pointer to the player.
  */
 void player_dec_num_keys(struct player *player);
-
-/**
- * @brief Display the player on the screen.
- * @param player A pointer to the player.
- */
-void player_display(struct player *player, SDL_Surface *window, struct sprites *sprites);
 
 /**
  * @brief Get the number of lives the player has.

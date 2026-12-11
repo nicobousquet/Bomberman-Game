@@ -1,5 +1,4 @@
 #include "../include/monster_node.h"
-#include "../include/window.h"
 #include "../include/constant.h"
 #include "../include/misc.h"
 #include <assert.h>
@@ -146,14 +145,6 @@ void monster_node_set_direction(struct monster_node *monster_node, enum directio
 struct timer *monster_node_get_timer(struct monster_node *monster_node) {
     assert(monster_node);
     return monster_node->timer;
-}
-
-void monster_node_display(struct monster_node *monster_node, SDL_Surface *window, struct sprites *sprites) {
-    assert(monster_node);
-    assert(window);
-    assert(sprites);
-
-    window_display_image(window, sprites_get_monster(sprites, monster_node->direction), monster_node->x * SIZE_BLOC, monster_node->y * SIZE_BLOC);
 }
 
 void monster_node_move(struct monster_node *monster_node, enum direction direction) {

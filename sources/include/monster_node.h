@@ -2,7 +2,8 @@
 #define MONSTER_NODE_H
 
 #include "timer.h"
-#include "sprites.h"
+#include "direction.h"
+#include "cell_types.h"
 
 /**
  * @brief Initialize a monster node with the specified coordinates and timer duration.
@@ -107,12 +108,6 @@ void monster_node_set_direction(struct monster_node *monster_node, enum directio
  * @return A pointer to the timer of the monster node.
  */
 struct timer *monster_node_get_timer(struct monster_node *monster_node);
-
-/**
- * @brief Display the sprite of the monster node.
- * @param monster_node A pointer to the monster node.
- */
-void monster_node_display(struct monster_node *monster_node, SDL_Surface *window, struct sprites *sprites);
 
 /**
  * @brief Move the monster node.

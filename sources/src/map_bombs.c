@@ -2,7 +2,7 @@
 // propagation, chain reactions, destroyed boxes) and the cleaning afterwards.
 #include "../include/map.h"
 #include "../include/constant.h"
-#include "../include/sound.h"
+#include "../include/events.h"
 #include <assert.h>
 #include <stdlib.h>
 
@@ -20,7 +20,7 @@ void map_set_bomb(struct map *map, struct player *player) {
         bomb_node_set_player_owned(bomb, 1);
         map_add_bomb_node(map, bomb);
         player_dec_num_bomb(player);
-        sound_play(SOUND_BOMB);
+        events_emit(EVENT_BOMB_DROPPED);
     }
 }
 
@@ -234,7 +234,7 @@ void map_update_bombs(struct map *map, struct player *player, int is_player_on_m
 
             case EXPLODING:
                 if (target != NULL) {
-                    sound_play(SOUND_EXPLOSION);
+                    events_emit(EVENT_EXPLOSION);
                 }
 
                 if (is_explosion_reaching_player(bomb_node_get_x(current), bomb_node_get_y(current), target)) {

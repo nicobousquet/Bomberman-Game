@@ -59,12 +59,6 @@ void game_set_current_level(struct game *game, int level);
 int game_get_current_level(struct game *game);
 
 /**
- * @brief Display the game on the screen.
- * @param game A pointer to the game.
- */
-void game_display(struct game *game);
-
-/**
  * @brief The outcome of a game update tick.
  */
 enum game_status {

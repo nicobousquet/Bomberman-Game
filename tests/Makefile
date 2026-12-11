@@ -27,7 +27,7 @@ test:
 
 # Line coverage of the logic modules via gcov. Sources are compiled to object
 # files in this directory so the .gcno files land where gcov can find them.
-LOGIC_MODULES = direction timer player bomb_node monster_node map map_bombs map_player map_monsters bfs random
+LOGIC_MODULES = events direction timer player bomb_node monster_node map map_bombs map_player map_monsters bfs random
 
 coverage:
 	$(CC) $(CFLAGS) --coverage -c $(TEST_SRC) $(GAME_SRC)

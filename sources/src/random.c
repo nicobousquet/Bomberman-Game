@@ -1,6 +1,7 @@
 #include "../include/random.h"
 #include "../include/constant.h"
 #include <assert.h>
+#include <stdlib.h>
 
 void random_move_monster(struct map *map, struct monster_node *monster, struct player *player) {
     assert(map);

@@ -2,7 +2,6 @@
 #define MAP_H
 
 #include "player.h"
-#include "window.h"
 #include "bomb_node.h"
 #include "monster_node.h"
 
@@ -254,17 +253,5 @@ int map_can_monster_move(struct map *map, struct player *player, struct monster_
 @param monster_direction The direction of the monster_node.
 */
 void map_monster_meeting_player(struct monster_node *monster, struct player *player, enum direction monster_direction);
-
-/* ------------------------------------------------------------------------- */
-/* Drawing (map_display.c)                                                   */
-/* ------------------------------------------------------------------------- */
-
-/**
- * @brief Display the map, then its monsters, on the screen.
- * @param map A pointer to the map.
- * @param window The window to draw in.
- * @param sprites The game's sprites.
- */
-void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites);
 
 #endif /* MAP_H */

@@ -1,9 +1,9 @@
 #include "../include/game.h"
-#include "../include/random.h"
-#include "../include/bfs.h"
+#include "../include/map.h"
+#include "../include/events.h"
 #include "../include/constant.h"
-#include "../include/sound.h"
 #include "../include/misc.h"
+#include <SDL/SDL.h>
 #include <assert.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -22,8 +22,6 @@
  * @brief Structure representing the game.
  */
 struct game {
-    struct sprites *sprites; /**< Sprites of the game */
-    SDL_Surface *window; /**< The window containing the game */
     struct map **list_maps; /**< List of game maps */
     int num_levels; /**< Number of game maps */
     int current_level; /**< Current level */
@@ -64,7 +62,6 @@ struct game *game_new(void) {
 
     game->player = player_new(x_player, y_player, NUM_BOMBS_MAX);
     game->is_paused = 0;
-    game->sprites = sprites_new();
     game->list_maps = xmalloc(game->num_levels * sizeof(struct map *));
 
     char map_filename[100];
@@ -79,8 +76,6 @@ struct game *game_new(void) {
                 GAME_DATA_FILE, x_player, y_player, game->current_level);
         exit(EXIT_FAILURE);
     }
-
-    game->window = window_create(SIZE_BLOC * map_get_width(game_get_current_map(game)), SIZE_BLOC * map_get_height(game_get_current_map(game)) + BANNER_HEIGHT + LINE_HEIGHT);
 
     return game;
 }
@@ -97,10 +92,6 @@ void game_free(struct game *game) {
     }
 
     free(game->list_maps);
-    sprites_free(game->sprites);
-    // game->window is the SDL video surface returned by SDL_SetVideoMode:
-    // it is owned by SDL and released by SDL_Quit(), so it must not be freed
-    // with SDL_FreeSurface here.
     free(game);
 }
 
@@ -160,7 +151,7 @@ static int read_game_state(struct game *game, FILE *file) {
     return map_is_inside(game->list_maps[game->current_level], player_get_x(game->player), player_get_y(game->player));
 }
 
-// Frees a game whose loading failed: no sprites nor window yet, maybe no maps.
+// Frees a game whose loading failed: maybe no player nor maps yet.
 static void free_partial_game(struct game *game) {
     if (game->player) {
         player_free(game->player);
@@ -194,8 +185,6 @@ struct game *game_read(FILE *file) {
     // timer_read rebased every timer on the current time: a game saved in
     // pause is resumed as if its pause had just begun.
     game->pause_start = SDL_GetTicks();
-    game->sprites = sprites_new();
-    game->window = window_create(SIZE_BLOC * map_get_width(game_get_current_map(game)), SIZE_BLOC * map_get_height(game_get_current_map(game)) + BANNER_HEIGHT + LINE_HEIGHT);
 
     return game;
 }
@@ -229,65 +218,6 @@ int game_get_current_level(struct game *game) {
     return game->current_level;
 }
 
-static void display_banner(struct game *game) {
-    assert(game);
-
-    struct map *map = game_get_current_map(game);
-    struct player *player = game_get_player(game);
-
-    int y = (map_get_height(map)) * SIZE_BLOC;
-
-    for (int i = 0; i < map_get_width(map); i++) {
-        window_display_image(game->window, sprites_get_banner_line(game->sprites), i * SIZE_BLOC, y);
-    }
-
-    int white_bloc = 0.5 * SIZE_BLOC;
-    int x = 0;
-
-    y = (map_get_height(map) * SIZE_BLOC) + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_number(game->sprites, game_get_current_level(game) + 1), x, y);
-
-    x = SIZE_BLOC;
-    y = (map_get_height(map)) * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_banner_vertical_line(game->sprites), x, y);
-
-    x = white_bloc + SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_banner_life(game->sprites), x, y);
-
-    x = white_bloc + 2 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_number(game->sprites, player_get_num_lives(player)), x, y);
-
-    x = 2 * white_bloc + 3 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_banner_bomb(game->sprites), x, y);
-
-    x = 2 * white_bloc + 4 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_number(game->sprites, player_get_num_bomb(game_get_player(game))), x, y);
-
-    x = 3 * white_bloc + 5 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_banner_range(game->sprites), x, y);
-
-    x = 3 * white_bloc + 6 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_number(game->sprites, player_get_range_bombs(player)), x, y);
-
-    x = 4 * white_bloc + 7 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_key(game->sprites), x, y);
-
-    x = 4 * white_bloc + 8 * SIZE_BLOC + LINE_HEIGHT;
-    window_display_image(game->window, sprites_get_number(game->sprites, player_get_num_keys(player)), x, y);
-}
-
-void game_display(struct game *game) {
-    assert(game);
-
-    window_clear(game->window);
-
-    map_display(game_get_current_map(game), game->window, game->sprites);
-    display_banner(game);
-    player_display(game_get_player(game), game->window, game->sprites);
-
-    window_refresh(game->window);
-}
-
 // Puts the player where they arrive on the current level, coming from
 // previous_level: on the door leading back (as the rules require), otherwise
 // where they stand if that cell is free on this map, otherwise on the first
@@ -318,16 +248,11 @@ static void change_current_level(struct game *game, int level) {
     game_set_current_level(game, level);
     place_player_on_arrival(game, previous_level);
 
-    sound_play(SOUND_LEVEL);
+    events_emit(EVENT_LEVEL_CHANGED);
 
     player_set_num_bombs(game_get_player(game), NUM_BOMBS_MAX);
-
-    game->window = window_create(SIZE_BLOC * map_get_width(game_get_current_map(game)), SIZE_BLOC * map_get_height(game_get_current_map(game)) + BANNER_HEIGHT + LINE_HEIGHT);
 }
 
-// Writes the save to a temporary file then renames it over BACKUP_FILE, so a
-// failure never damages an existing save. Returns 1 on success; on failure the
-// error is reported and the game can go on.
 // Pauses or resumes the game. Timers run on the wall clock, so on resume
 // they are all delayed by the time spent in pause: bombs (on every level),
 // monsters and the player's invincibility pick up where they stopped.
@@ -349,6 +274,9 @@ static void toggle_pause(struct game *game) {
     game->is_paused = 0;
 }
 
+// Writes the save to a temporary file then renames it over BACKUP_FILE, so a
+// failure never damages an existing save. Returns 1 on success; on failure the
+// error is reported and the game can go on.
 static int save_game(struct game *game) {
     assert(game);
 
@@ -394,7 +322,7 @@ static void open_facing_door(struct map *map, struct player *player) {
     if (cell_get_type(cell) == CELL_DOOR && door_get_status(cell) == CLOSED && player_get_num_keys(player)) {
         map_set_cell_value(map, x, y, door_open(cell));
         player_dec_num_keys(player);
-        sound_play(SOUND_DOOR);
+        events_emit(EVENT_DOOR_OPENED);
     }
 }
 

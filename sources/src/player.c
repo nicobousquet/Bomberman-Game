@@ -1,9 +1,8 @@
 #include "../include/player.h"
 #include "../include/misc.h"
-#include "../include/window.h"
 #include "../include/constant.h"
 #include "../include/timer.h"
-#include "../include/sound.h"
+#include "../include/events.h"
 #include <assert.h>
 #include <stdlib.h>
 
@@ -169,7 +168,7 @@ void player_dec_num_lives(struct player *player) {
     if (player->num_lives > 0 && timer_is_over(player->timer_invincibility) == 1) {
         player->num_lives--;
         timer_start(player->timer_invincibility, DURATION_PLAYER_INVINCIBILITY);
-        sound_play(SOUND_HIT);
+        events_emit(EVENT_PLAYER_HIT);
     }
 }
 
@@ -221,13 +220,6 @@ void player_dec_num_keys(struct player *player) {
     if (player->num_keys > 0) {
         player->num_keys--;
     }
-}
-
-void player_display(struct player *player, SDL_Surface *window, struct sprites *sprites) {
-    assert(player);
-    assert(window);
-
-    window_display_image(window, sprites_get_player(sprites, player->direction), player->x * SIZE_BLOC, player->y * SIZE_BLOC);
 }
 
 void player_get_bonus(struct player *player, enum bonus_type bonus_type) {

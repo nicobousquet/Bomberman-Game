@@ -1,5 +1,6 @@
 #include "../include/sound.h"
 #include "../include/misc.h"
+#include "../include/events.h"
 #include <SDL/SDL.h>
 #include <math.h>
 #include <stdlib.h>
@@ -225,6 +226,25 @@ void sound_play(enum sound_effect effect) {
     }
 
     SDL_UnlockAudio();
+}
+
+/** The sound effect of each game event. */
+static const enum sound_effect EVENT_SOUNDS[NUM_GAME_EVENTS] = {
+    [EVENT_BOMB_DROPPED] = SOUND_BOMB,
+    [EVENT_EXPLOSION] = SOUND_EXPLOSION,
+    [EVENT_BONUS_TAKEN] = SOUND_BONUS,
+    [EVENT_KEY_TAKEN] = SOUND_KEY,
+    [EVENT_DOOR_OPENED] = SOUND_DOOR,
+    [EVENT_PLAYER_HIT] = SOUND_HIT,
+    [EVENT_LEVEL_CHANGED] = SOUND_LEVEL
+};
+
+void sound_play_events(void) {
+    for (int event = 0; event < NUM_GAME_EVENTS; event++) {
+        for (int count = events_take(event); count > 0; count--) {
+            sound_play(EVENT_SOUNDS[event]);
+        }
+    }
 }
 
 void sound_play_music(void) {

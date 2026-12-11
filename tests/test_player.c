@@ -1,6 +1,7 @@
 #include "../sources/include/player.h"
 #include "../sources/include/constant.h"
 #include "../sources/include/cell_types.h"
+#include "../sources/include/events.h"
 #include "test_framework.h"
 
 void suite_player(void) {
@@ -63,11 +64,14 @@ void suite_player(void) {
 
     /* Losing a life is gated by the invincibility timer. */
     int lives = player_get_num_lives(p);
+    events_clear();
     player_dec_num_lives(p);
     CHECK_INT_EQ(player_get_num_lives(p), lives - 1, "first hit removes a life");
+    CHECK_INT_EQ(events_take(EVENT_PLAYER_HIT), 1, "the hit is reported");
     player_dec_num_lives(p);
     CHECK_INT_EQ(player_get_num_lives(p), lives - 1,
                  "immediate second hit is blocked by invincibility");
+    CHECK_INT_EQ(events_take(EVENT_PLAYER_HIT), 0, "a blocked hit is not reported");
 
     player_free(p);
 }

@@ -33,6 +33,12 @@ void sound_init(void);
 void sound_play(enum sound_effect effect);
 
 /**
+ * @brief Play the sound effect of every game event reported since the last
+ * call (see events.h), and forget those events.
+ */
+void sound_play_events(void);
+
+/**
  * @brief Start the looping background music (does nothing if audio is disabled).
  */
 void sound_play_music(void);

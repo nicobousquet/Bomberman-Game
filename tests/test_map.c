@@ -3,6 +3,7 @@
 #include "../sources/include/cell_types.h"
 #include "../sources/include/direction.h"
 #include "../sources/include/timer.h"
+#include "../sources/include/events.h"
 #include "test_framework.h"
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -102,16 +103,19 @@ static void test_items(void) {
     struct map *m = load();
     struct player *p = player_new(1, 1, 5);
 
+    events_clear();
     map_set_cell_value(m, 2, 1, CELL_KEY);
     CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "walk onto a key");
     CHECK_INT_EQ(player_get_num_keys(p), 1, "key is collected");
     CHECK_INT_EQ(map_get_cell_value(m, 2, 1), CELL_EMPTY, "key cell cleared");
+    CHECK_INT_EQ(events_take(EVENT_KEY_TAKEN), 1, "picking the key is reported");
 
     map_set_cell_value(m, 3, 1, CELL_BONUS | BONUS_LIFE);
     int lives = player_get_num_lives(p);
     CHECK_INT_EQ(map_move_player(m, p, EAST), 1, "walk onto a bonus");
     CHECK_INT_EQ(player_get_num_lives(p), lives + 1, "life bonus applied");
     CHECK_INT_EQ(map_get_cell_value(m, 3, 1), CELL_EMPTY, "bonus cell cleared");
+    CHECK_INT_EQ(events_take(EVENT_BONUS_TAKEN), 1, "picking the bonus is reported");
 
     player_free(p);
     map_free(m);
@@ -138,9 +142,11 @@ static void test_set_bomb(void) {
     struct player *p = player_new(2, 2, 3);
 
     int before = player_get_num_bomb(p);
+    events_clear();
     map_set_bomb(m, p);
     CHECK(map_get_bomb_head(m) != NULL, "a bomb node was added");
     CHECK_INT_EQ(player_get_num_bomb(p), before - 1, "bomb count decremented");
+    CHECK_INT_EQ(events_take(EVENT_BOMB_DROPPED), 1, "dropping the bomb is reported");
 
     player_free(p);
     map_free(m);
@@ -260,9 +266,12 @@ static void test_bomb_hurts_player_standing_on_it(void) {
     int lives = player_get_num_lives(p);
 
     map_set_bomb(m, p);
+    events_clear();
     drive_explosion(m, p);
 
     CHECK_INT_EQ(player_get_num_lives(p), lives - 1, "player on the bomb loses a life");
+    CHECK_INT_EQ(events_take(EVENT_EXPLOSION), 1, "the explosion is reported");
+    CHECK_INT_EQ(events_take(EVENT_PLAYER_HIT), 1, "the hit is reported");
 
     player_free(p);
     map_free(m);
@@ -277,7 +286,9 @@ static void test_bomb_on_other_level_spares_player_but_still_works(void) {
 
     map_set_cell_value(m, 3, 2, CELL_BOX);
     map_set_bomb(m, p);
+    events_clear();
     drive_explosion_on(m, p, 0);
+    CHECK_INT_EQ(events_take(EVENT_EXPLOSION), 0, "an explosion on another level is not reported");
 
     CHECK(map_get_bomb_head(m) == NULL, "bomb on the other level still explodes");
     CHECK_INT_EQ(map_get_cell_value(m, 3, 2), CELL_EMPTY, "it still destroys boxes");

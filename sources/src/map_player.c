@@ -1,7 +1,7 @@
 // The player's moves on a map: walls, pushed boxes, picked items, doors,
 // monsters and explosions met on the way.
 #include "../include/map.h"
-#include "../include/sound.h"
+#include "../include/events.h"
 #include <assert.h>
 
 static int is_box_pushable(struct map *map, int x_dest, int y_dest) {
@@ -63,7 +63,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
         case CELL_BONUS:
             player_get_bonus(player, cell_get_subtype(cell));
             map_set_cell_value(map, next_x, next_y, CELL_EMPTY);
-            sound_play(SOUND_BONUS);
+            events_emit(EVENT_BONUS_TAKEN);
 
             break;
 
@@ -77,7 +77,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
         case CELL_KEY:
             player_inc_num_keys(player);
             map_set_cell_value(map, next_x, next_y, CELL_EMPTY);
-            sound_play(SOUND_KEY);
+            events_emit(EVENT_KEY_TAKEN);
 
             break;
 

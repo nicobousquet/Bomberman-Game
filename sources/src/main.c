@@ -1,4 +1,5 @@
 #include "../include/game.h"
+#include "../include/view.h"
 #include "../include/menu.h"
 #include "../include/sound.h"
 #include "../include/window.h"
@@ -91,13 +92,16 @@ int main(int argc, char *argv[]) {
 
         continue_save = 0; // replays always start a fresh game
 
+        struct view *view = view_new();
+
         enum game_status status = GAME_RUNNING;
 
         while (status == GAME_RUNNING) {
             timer_start(timer, ideal_duration);
 
             status = game_update(game);
-            game_display(game);
+            sound_play_events();
+            view_display(view, game);
 
             timer_update(timer);
             if (timer_is_over(timer) == 0) {
@@ -105,6 +109,7 @@ int main(int argc, char *argv[]) {
             }
         }
 
+        view_free(view);
         game_free(game);
 
         if (status == GAME_QUIT) {

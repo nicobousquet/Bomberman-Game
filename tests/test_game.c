@@ -3,6 +3,9 @@
 #include "../sources/include/player.h"
 #include "../sources/include/cell_types.h"
 #include "../sources/include/timer.h"
+#include "../sources/include/events.h"
+#include "../sources/include/view.h"
+#include "../sources/include/constant.h"
 #include "test_framework.h"
 #include <SDL/SDL.h>
 #include <stdlib.h>
@@ -91,10 +94,12 @@ static void test_arrival_on_the_door_back(void) {
     stand_before_door(game);
 
     drain_events();
+    events_clear();
     push_key(SDLK_RIGHT);
     game_update(game);
 
     CHECK_INT_EQ(game_get_current_level(game), 1, "door leads to level 1");
+    CHECK_INT_EQ(events_take(EVENT_LEVEL_CHANGED), 1, "the level change is reported");
     CHECK_INT_EQ(player_get_x(player), 5, "player arrives on the door back (x)");
     CHECK_INT_EQ(player_get_y(player), 5, "player arrives on the door back (y)");
 
@@ -184,11 +189,13 @@ static void test_enter_opens_the_facing_door_with_a_key(void) {
     int keys_before = player_get_num_keys(player);
 
     drain_events();
+    events_clear();
     push_key(SDLK_RETURN);
     game_update(game);
 
     CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | CLOSED,
                  "without a key the door stays closed");
+    CHECK_INT_EQ(events_take(EVENT_DOOR_OPENED), 0, "a door that stays closed is not reported");
 
     player_inc_num_keys(player);
     push_key(SDLK_RETURN);
@@ -196,6 +203,7 @@ static void test_enter_opens_the_facing_door_with_a_key(void) {
 
     CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | OPENED,
                  "with a key, Enter opens the facing door");
+    CHECK_INT_EQ(events_take(EVENT_DOOR_OPENED), 1, "opening the door is reported");
     CHECK_INT_EQ(player_get_num_keys(player), keys_before, "opening the door uses the key");
 
     game_free(game);
@@ -457,6 +465,31 @@ static void test_successful_save_quits_and_reloads(const char *game_dir) {
     game_free(game);
 }
 
+/* The view opens the window at the size of the current level on its first
+ * display (the logic itself never touches the video). */
+static void test_view_fits_the_window_to_the_level(void) {
+    struct game *game = game_new();
+    struct map *map = game_get_current_map(game);
+    struct view *view = view_new();
+
+    view_display(view, game);
+
+    SDL_Surface *screen = SDL_GetVideoSurface();
+    CHECK(screen != NULL, "the first display opens the window");
+
+    if (screen != NULL) {
+        CHECK_INT_EQ(screen->w, SIZE_BLOC * map_get_width(map), "window as wide as the level");
+        CHECK_INT_EQ(screen->h, SIZE_BLOC * map_get_height(map) + BANNER_HEIGHT + LINE_HEIGHT,
+                     "window as high as the level plus the banner");
+    }
+
+    view_display(view, game);
+    CHECK(SDL_GetVideoSurface() == screen, "a level of the same size keeps the window");
+
+    view_free(view);
+    game_free(game);
+}
+
 void suite_game(void) {
     char previous_dir[4096];
 
@@ -465,7 +498,7 @@ void suite_game(void) {
         return;
     }
 
-    /* Headless video so game_new() can open its window. */
+    /* Headless video: SDL 1.2 delivers keyboard events only with video. */
     setenv("SDL_VIDEODRIVER", "dummy", 1);
 
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
@@ -481,6 +514,7 @@ void suite_game(void) {
         test_pause_freezes_bombs();
         test_save_roundtrip();
         test_damaged_saves_are_rejected();
+        test_view_fits_the_window_to_the_level();
 
         char game_dir[4096];
         if (getcwd(game_dir, sizeof(game_dir))) {
