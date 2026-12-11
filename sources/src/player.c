@@ -256,7 +256,10 @@ void player_get_bonus(struct player *player, enum bonus_type bonus_type) {
         player_dec_range_bombs(player);
 
     } else if (bonus_type == BONUS_BOMB_NB_DEC) {
-        player_dec_num_bomb(player);
+        // The malus never leaves the player with less than one bomb.
+        if (player->num_bombs > 1) {
+            player_dec_num_bomb(player);
+        }
 
     } else if (bonus_type == BONUS_BOMB_NB_INC) {
         player_inc_num_bomb(player);

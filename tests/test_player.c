@@ -51,6 +51,12 @@ void suite_player(void) {
     player_get_bonus(p, BONUS_BOMB_NB_DEC);
     CHECK_INT_EQ(player_get_num_bomb(p), 4, "BONUS_BOMB_NB_DEC removes a bomb");
 
+    /* The malus never leaves the player with less than one bomb. */
+    player_set_num_bombs(p, 1);
+    player_get_bonus(p, BONUS_BOMB_NB_DEC);
+    CHECK_INT_EQ(player_get_num_bomb(p), 1, "BONUS_BOMB_NB_DEC keeps at least one bomb");
+    player_set_num_bombs(p, 4);
+
     int lives_before = player_get_num_lives(p);
     player_get_bonus(p, BONUS_LIFE);
     CHECK_INT_EQ(player_get_num_lives(p), lives_before + 1, "BONUS_LIFE adds a life");

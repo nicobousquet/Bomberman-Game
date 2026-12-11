@@ -467,6 +467,15 @@ static struct monster_node *is_explosion_reaching_monster(int x_explosion, int y
     return NULL;
 }
 
+// Removes every monster standing on the cell hit by an explosion.
+static void kill_monsters_at(struct map *map, int x, int y) {
+    struct monster_node *dead_monster;
+
+    while ((dead_monster = is_explosion_reaching_monster(x, y, map->monster_head)) != NULL) {
+        map_remove_monster_node(map, dead_monster);
+    }
+}
+
 // player is NULL when the player is on another level: nothing can reach them.
 static int is_explosion_reaching_player(int explosion_x, int explosion_y, struct player *player) {
     if (player == NULL) {
@@ -512,8 +521,6 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
             return;
         }
 
-        struct monster_node *dead_monster = NULL;
-
         if ((cell_value & 0xf0) == CELL_BOX) {
             set_bonus(map, x, y);
             bomb_node_set_direction_range(current_bomb, dir, range - 1);
@@ -537,23 +544,12 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
 
         }
 
+        // The player and the monsters do not stop the blast.
         if (is_explosion_reaching_player(x, y, target)) {
             player_dec_num_lives(target);
-            map_set_cell_value(map, x, y, CELL_BOMB | EXPLODING);
-            bomb_node_set_direction_range(current_bomb, dir, range);
-
-            return;
-
         }
 
-        if ((dead_monster = is_explosion_reaching_monster(x, y, map->monster_head)) != NULL) {
-            map_remove_monster_node(map, dead_monster);
-            map_set_cell_value(map, x, y, CELL_BOMB | EXPLODING);
-            bomb_node_set_direction_range(current_bomb, dir, range);
-
-            return;
-
-        }
+        kill_monsters_at(map, x, y);
 
         map_set_cell_value(map, x, y, CELL_BOMB | EXPLODING);
     }
@@ -653,6 +649,8 @@ void map_update_bombs(struct map *map, struct player *player, int is_player_on_m
                 if (is_explosion_reaching_player(bomb_node_get_x(current), bomb_node_get_y(current), target)) {
                     player_dec_num_lives(target);
                 }
+
+                kill_monsters_at(map, bomb_node_get_x(current), bomb_node_get_y(current));
 
                 for (struct bomb_node *current_bomb = map->bomb_head; current_bomb != NULL; current_bomb = bomb_node_get_next(current_bomb)) {
                     if (current_bomb != current && bomb_node_get_x(current_bomb) == bomb_node_get_x(current) && bomb_node_get_y(current_bomb) == bomb_node_get_y(current) && bomb_node_get_state(current_bomb) != EXPLODING) {

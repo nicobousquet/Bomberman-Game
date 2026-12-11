@@ -348,6 +348,54 @@ static void test_ending_explosion_keeps_bomb_dropped_in_it(void) {
     map_free(m);
 }
 
+static void test_monster_on_the_bomb_dies(void) {
+    struct map *m = load();
+    struct player *p = player_new(6, 6, 3);
+
+    map_add_monster_node(m, monster_node_new(2, 2, RANDOM_STRATEGY));
+    map_add_bomb_node(m, bomb_node_new(2, 2, 1));
+    drive_explosion(m, p);
+
+    CHECK(map_get_monster_head(m) == NULL, "a monster standing on the bomb is killed");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_blast_goes_through_monsters(void) {
+    /* Bomb at (1,3), range 3: two monsters then a box on its east ray. */
+    struct map *m = load();
+    struct player *p = player_new(6, 6, 3);
+
+    map_add_monster_node(m, monster_node_new(2, 3, RANDOM_STRATEGY));
+    map_add_monster_node(m, monster_node_new(3, 3, RANDOM_STRATEGY));
+    map_set_cell_value(m, 4, 3, CELL_BOX);
+    map_add_bomb_node(m, bomb_node_new(1, 3, 3));
+    drive_explosion(m, p);
+
+    CHECK(map_get_monster_head(m) == NULL, "both aligned monsters are killed");
+    CHECK_INT_EQ(map_get_cell_value(m, 4, 3), CELL_EMPTY, "the box behind them is destroyed");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_blast_goes_through_the_player(void) {
+    struct map *m = load();
+    struct player *p = player_new(2, 3, 3);
+    int lives = player_get_num_lives(p);
+
+    map_set_cell_value(m, 3, 3, CELL_BOX);
+    map_add_bomb_node(m, bomb_node_new(1, 3, 2));
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(player_get_num_lives(p), lives - 1, "the player in the blast loses a life");
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_EMPTY, "the box behind the player is destroyed");
+
+    player_free(p);
+    map_free(m);
+}
+
 static void test_find_door_to_level(void) {
     struct map *m = load();
     int x = -1;
@@ -411,6 +459,9 @@ void suite_map(void) {
     test_bomb_on_other_level_spares_player_but_still_works();
     test_ending_explosion_keeps_overlapping_one();
     test_ending_explosion_keeps_bomb_dropped_in_it();
+    test_monster_on_the_bomb_dies();
+    test_blast_goes_through_monsters();
+    test_blast_goes_through_the_player();
     test_find_door_to_level();
     test_free_cells();
 }
