@@ -228,10 +228,35 @@ void game_display(struct game *game) {
     window_refresh(game->window);
 }
 
+// Puts the player where they arrive on the current level, coming from
+// previous_level: on the door leading back (as the rules require), otherwise
+// where they stand if that cell is free on this map, otherwise on the first
+// free cell (so they never end up outside the map or inside an obstacle).
+static void place_player_on_arrival(struct game *game, int previous_level) {
+    struct map *map = game_get_current_map(game);
+    struct player *player = game_get_player(game);
+
+    int x = player_get_x(player);
+    int y = player_get_y(player);
+
+    if (!map_find_door_to_level(map, previous_level, &x, &y)
+        && !map_is_free_cell(map, x, y)
+        && !map_find_free_cell(map, &x, &y)) {
+        fprintf(stderr, "Level %d has no free cell for the player\n", game->current_level);
+        exit(EXIT_FAILURE);
+    }
+
+    player_set_x(player, x);
+    player_set_y(player, y);
+}
+
 static void change_current_level(struct game *game, int level) {
     assert(game);
 
+    int previous_level = game->current_level;
+
     game_set_current_level(game, level);
+    place_player_on_arrival(game, previous_level);
 
     sound_play(SOUND_LEVEL);
 
@@ -434,7 +459,11 @@ enum game_status game_update(struct game *game) {
     assert(map);
 
     if (!game->is_paused) {
-        map_update_bombs(map, player);
+        // Bombs left on other levels keep ticking and still explode on time.
+        for (int i = 0; i < game->num_levels; i++) {
+            map_update_bombs(game->list_maps[i], player, game->list_maps[i] == map);
+        }
+
         map_update_monsters(map, player);
     }
 

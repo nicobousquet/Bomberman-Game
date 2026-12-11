@@ -145,10 +145,42 @@ void map_set_bomb(struct map *map, struct player *player);
 
 /**
 @brief Update the state of bombs on the map.
+Bombs keep ticking on every level, not only on the one being played.
 @param map A pointer to the map.
-@param player A pointer to the player.
+@param player A pointer to the player (gets back the bombs they dropped).
+@param is_player_on_map 1 if the player is on this map: only then can the
+explosions hurt them (and be heard).
 */
-void map_update_bombs(struct map *map, struct player *player);
+void map_update_bombs(struct map *map, struct player *player, int is_player_on_map);
+
+/**
+@brief Find a door leading to the given level.
+@param map A pointer to the map.
+@param level The level the door must lead to.
+@param x Set to the door's x coordinate when found.
+@param y Set to the door's y coordinate when found.
+@return 1 if such a door exists, 0 otherwise (x and y are left untouched).
+*/
+int map_find_door_to_level(struct map *map, int level, int *x, int *y);
+
+/**
+@brief Tell whether the player can be placed on a cell: inside the map,
+empty, and with no monster on it.
+@param map A pointer to the map.
+@param x The x coordinate.
+@param y The y coordinate.
+@return 1 if the cell is free, 0 otherwise.
+*/
+int map_is_free_cell(struct map *map, int x, int y);
+
+/**
+@brief Find the first free cell of the map (row by row, from the top left).
+@param map A pointer to the map.
+@param x Set to the cell's x coordinate when found.
+@param y Set to the cell's y coordinate when found.
+@return 1 if a free cell exists, 0 otherwise (x and y are left untouched).
+*/
+int map_find_free_cell(struct map *map, int *x, int *y);
 
 void map_update_monsters(struct map *map, struct player *player);
 

@@ -413,8 +413,11 @@ static struct monster_node *is_explosion_reaching_monster(int x_explosion, int y
     return NULL;
 }
 
+// player is NULL when the player is on another level: nothing can reach them.
 static int is_explosion_reaching_player(int explosion_x, int explosion_y, struct player *player) {
-    assert(player);
+    if (player == NULL) {
+        return 0;
+    }
 
     if (explosion_x == player_get_x(player) && explosion_y == player_get_y(player)) {
         return 1;
@@ -431,9 +434,9 @@ static int can_bomb_propagate(enum cell_type cell_type) {
     return 0;
 }
 
-static void propagate_bomb_explosion(struct map *map, struct player *player, struct bomb_node *current_bomb, enum direction dir) {
+// target is the player when they are on this map, NULL otherwise.
+static void propagate_bomb_explosion(struct map *map, struct player *target, struct bomb_node *current_bomb, enum direction dir) {
     assert(map);
-    assert(player);
     assert(current_bomb);
 
     int bomb_range = bomb_node_get_range(current_bomb);
@@ -480,8 +483,8 @@ static void propagate_bomb_explosion(struct map *map, struct player *player, str
 
         }
 
-        if (is_explosion_reaching_player(x, y, player)) {
-            player_dec_num_lives(player);
+        if (is_explosion_reaching_player(x, y, target)) {
+            player_dec_num_lives(target);
             map_set_cell_value(map, x, y, CELL_BOMB | EXPLODING);
             bomb_node_set_direction_range(current_bomb, dir, range);
 
@@ -513,10 +516,12 @@ static void clean_explosion_cells(struct map *map, struct bomb_node *bomb, enum 
     }
 }
 
-void map_update_bombs(struct map *map, struct player *player) {
+void map_update_bombs(struct map *map, struct player *player, int is_player_on_map) {
     assert(map);
     assert(player);
 
+    // Explosions only reach (and are only heard by) a player standing on this map.
+    struct player *target = is_player_on_map ? player : NULL;
     struct bomb_node *current = map->bomb_head;
 
     while (current != NULL) {
@@ -540,10 +545,12 @@ void map_update_bombs(struct map *map, struct player *player) {
                 break;
 
             case EXPLODING:
-                sound_play(SOUND_EXPLOSION);
+                if (target != NULL) {
+                    sound_play(SOUND_EXPLOSION);
+                }
 
-                if (is_explosion_reaching_player(bomb_node_get_x(current), bomb_node_get_y(current), player)) {
-                    player_dec_num_lives(player);
+                if (is_explosion_reaching_player(bomb_node_get_x(current), bomb_node_get_y(current), target)) {
+                    player_dec_num_lives(target);
                 }
 
                 for (struct bomb_node *current_bomb = map->bomb_head; current_bomb != NULL; current_bomb = bomb_node_get_next(current_bomb)) {
@@ -555,10 +562,10 @@ void map_update_bombs(struct map *map, struct player *player) {
 
                 map_set_cell_value(map, bomb_node_get_x(current), bomb_node_get_y(current), CELL_BOMB | bomb_node_get_state(current));
 
-                propagate_bomb_explosion(map, player, current, NORTH);
-                propagate_bomb_explosion(map, player, current, SOUTH);
-                propagate_bomb_explosion(map, player, current, EAST);
-                propagate_bomb_explosion(map, player, current, WEST);
+                propagate_bomb_explosion(map, target, current, NORTH);
+                propagate_bomb_explosion(map, target, current, SOUTH);
+                propagate_bomb_explosion(map, target, current, EAST);
+                propagate_bomb_explosion(map, target, current, WEST);
 
                 break;
 
@@ -700,6 +707,58 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
     player_move(player, direction);
 
     return 1;
+}
+
+int map_find_door_to_level(struct map *map, int level, int *x, int *y) {
+    assert(map);
+    assert(x);
+    assert(y);
+
+    for (int j = 0; j < map->height; j++) {
+        for (int i = 0; i < map->width; i++) {
+            unsigned char cell = map_get_cell_value(map, i, j);
+
+            if ((cell & 0xf0) == CELL_DOOR && (cell & 0x0e) / 2 == level) {
+                *x = i;
+                *y = j;
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+int map_is_free_cell(struct map *map, int x, int y) {
+    assert(map);
+
+    if (!map_is_inside(map, x, y)) {
+        return 0;
+    }
+
+    if ((map_get_cell_value(map, x, y) & 0xf0) != CELL_EMPTY) {
+        return 0;
+    }
+
+    return !will_player_meet_a_monster(x, y, map->monster_head);
+}
+
+int map_find_free_cell(struct map *map, int *x, int *y) {
+    assert(map);
+    assert(x);
+    assert(y);
+
+    for (int j = 0; j < map->height; j++) {
+        for (int i = 0; i < map->width; i++) {
+            if (map_is_free_cell(map, i, j)) {
+                *x = i;
+                *y = j;
+                return 1;
+            }
+        }
+    }
+
+    return 0;
 }
 
 int map_will_monster_meet_other_monsters(struct monster_node *current_monster, struct monster_node *monster_head, enum direction current_monster_direction) {
