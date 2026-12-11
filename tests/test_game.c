@@ -446,7 +446,8 @@ static void test_successful_save_quits_and_reloads(const char *game_dir) {
     snprintf(save_path, sizeof(save_path), "%s/backup/data.bin", dir);
     snprintf(backup_dir, sizeof(backup_dir), "%s/backup", dir);
 
-    /* Loading needs the sprites: go back to the game folder first. */
+    /* Leave the temporary folder before removing it; the save is read
+     * through its absolute path. */
     if (chdir(game_dir) != 0) {
         CHECK(0, "cannot go back to the game folder");
     }
