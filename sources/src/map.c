@@ -518,7 +518,7 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
             for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
                 if (current != current_bomb && bomb_node_get_x(current) == x && bomb_node_get_y(current) == y) {
                     bomb_node_set_state(current, TTL1);
-                    timer_start(bomb_node_get_timer(current), 60);
+                    timer_start(bomb_node_get_timer(current), DURATION_CHAIN_REACTION);
                 }
             }
 
@@ -639,7 +639,7 @@ void map_update_bombs(struct map *map, struct player *player, int is_player_on_m
                 for (struct bomb_node *current_bomb = map->bomb_head; current_bomb != NULL; current_bomb = bomb_node_get_next(current_bomb)) {
                     if (current_bomb != current && bomb_node_get_x(current_bomb) == bomb_node_get_x(current) && bomb_node_get_y(current_bomb) == bomb_node_get_y(current) && bomb_node_get_state(current_bomb) != EXPLODING) {
                         bomb_node_set_state(current_bomb, TTL1);
-                        timer_start(bomb_node_get_timer(current_bomb), 60);
+                        timer_start(bomb_node_get_timer(current_bomb), DURATION_CHAIN_REACTION);
                     }
                 }
 

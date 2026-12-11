@@ -38,6 +38,9 @@ static struct game *load_saved_game(void) {
 }
 
 int main(int argc, char *argv[]) {
+    // SDL 1.2 needs this exact signature (it renames main on some platforms).
+    (void) argc;
+    (void) argv;
 
     if (SDL_Init(SDL_INIT_EVERYTHING) == -1) {
         error("Can't init SDL:  %s\n", SDL_GetError());

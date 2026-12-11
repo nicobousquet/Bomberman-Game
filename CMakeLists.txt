@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.29)
+cmake_minimum_required(VERSION 3.12)
 project(Bomberman_Game C)
 
 set(CMAKE_C_STANDARD 11)

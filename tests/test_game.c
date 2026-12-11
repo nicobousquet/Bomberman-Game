@@ -147,6 +147,79 @@ static void test_bomb_on_left_level_still_explodes(void) {
     game_free(game);
 }
 
+/* ---- keyboard ---- */
+
+static void test_reaching_the_princess_wins(void) {
+    struct game *game = game_new();
+    struct player *player = game_get_player(game);
+
+    map_set_cell_value(game_get_current_map(game), DOOR_X, DOOR_Y, CELL_SCENERY | SCENERY_PRINCESS);
+    player_set_x(player, DOOR_X - 1);
+    player_set_y(player, DOOR_Y);
+
+    drain_events();
+    push_key(SDLK_RIGHT);
+
+    CHECK_INT_EQ(game_update(game), GAME_WON, "stepping on the princess wins the game");
+
+    game_free(game);
+}
+
+/* Puts the player, facing east, just before a closed door to level 1. */
+static void face_closed_door(struct game *game) {
+    struct player *player = game_get_player(game);
+
+    map_set_cell_value(game_get_current_map(game), DOOR_X, DOOR_Y, CELL_DOOR | LEVEL2 | CLOSED);
+    player_set_x(player, DOOR_X - 1);
+    player_set_y(player, DOOR_Y);
+    player_set_direction(player, EAST);
+}
+
+static void test_enter_opens_the_facing_door_with_a_key(void) {
+    struct game *game = game_new();
+    struct player *player = game_get_player(game);
+    struct map *map = game_get_current_map(game);
+
+    face_closed_door(game);
+    int keys_before = player_get_num_keys(player);
+
+    drain_events();
+    push_key(SDLK_RETURN);
+    game_update(game);
+
+    CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | CLOSED,
+                 "without a key the door stays closed");
+
+    player_inc_num_keys(player);
+    push_key(SDLK_RETURN);
+    game_update(game);
+
+    CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | OPENED,
+                 "with a key, Enter opens the facing door");
+    CHECK_INT_EQ(player_get_num_keys(player), keys_before, "opening the door uses the key");
+
+    game_free(game);
+}
+
+static void test_moves_are_ignored_while_paused(void) {
+    struct game *game = game_new();
+    struct player *player = game_get_player(game);
+    int x = player_get_x(player);
+    int y = player_get_y(player);
+
+    drain_events();
+    push_key(SDLK_p);
+    push_key(SDLK_RIGHT);
+    push_key(SDLK_DOWN);
+    push_key(SDLK_SPACE);
+    game_update(game);
+
+    CHECK(player_get_x(player) == x && player_get_y(player) == y, "the player does not move while paused");
+    CHECK(map_get_bomb_head(game_get_current_map(game)) == NULL, "no bomb is dropped while paused");
+
+    game_free(game);
+}
+
 /* ---- pause ---- */
 
 #define PAUSE_TEST_DELAY_MS 500 /* longer than a fuse step (400 ms) */
@@ -402,6 +475,9 @@ void suite_game(void) {
         test_arrival_on_the_door_back();
         test_arrival_never_inside_an_obstacle();
         test_bomb_on_left_level_still_explodes();
+        test_reaching_the_princess_wins();
+        test_enter_opens_the_facing_door_with_a_key();
+        test_moves_are_ignored_while_paused();
         test_pause_freezes_bombs();
         test_save_roundtrip();
         test_damaged_saves_are_rejected();

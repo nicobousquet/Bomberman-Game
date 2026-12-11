@@ -46,6 +46,7 @@ enum direction direction_get_from_coordinates(int x_src, int y_src, int x_dest, 
         return SOUTH;
     }
 
-    perror("No direction");
+    // Not a system error: perror would print an unrelated errno.
+    fprintf(stderr, "No direction from (%d,%d) to (%d,%d)\n", x_src, y_src, x_dest, y_dest);
     exit(EXIT_FAILURE);
 }

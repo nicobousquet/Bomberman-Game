@@ -62,6 +62,12 @@
 #define DURATION_BOMB_PERIOD 400
 
 /**
+ * @brief Delay (in milliseconds) before a bomb hit by an explosion goes off:
+ * short, so chain reactions look like a quick cascade.
+ */
+#define DURATION_CHAIN_REACTION 60
+
+/**
  * @brief Duration (in milliseconds) of a monster's movement.
  */
 #define DURATION_MONSTER_MOVE 700

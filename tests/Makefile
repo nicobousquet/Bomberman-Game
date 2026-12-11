@@ -10,7 +10,7 @@ INCDIR = ../sources/include
 SDLCFLAGS  = `sdl-config --cflags`
 SDLLDFLAGS = `sdl-config --libs`
 
-CFLAGS  = -Wall -std=gnu99 -I$(INCDIR) $(SDLCFLAGS)
+CFLAGS  = -Wall -Wextra -std=gnu99 -I$(INCDIR) $(SDLCFLAGS)
 LDFLAGS = $(SDLLDFLAGS) -lSDL_image -lm
 
 # All game sources except main.c (the test runner provides its own main).

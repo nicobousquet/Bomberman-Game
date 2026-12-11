@@ -380,156 +380,111 @@ static int save_game(struct game *game) {
     return 1;
 }
 
+// Enter: open the door the player faces, if it is closed and a key is left.
+static void open_facing_door(struct map *map, struct player *player) {
+    int x = direction_get_x(player_get_direction(player), player_get_x(player), 1);
+    int y = direction_get_y(player_get_direction(player), player_get_y(player), 1);
+
+    if (!map_is_inside(map, x, y)) {
+        return;
+    }
+
+    unsigned char cell = map_get_cell_value(map, x, y);
+
+    if (cell_get_type(cell) == CELL_DOOR && door_get_status(cell) == CLOSED && player_get_num_keys(player)) {
+        map_set_cell_value(map, x, y, door_open(cell));
+        player_dec_num_keys(player);
+        sound_play(SOUND_DOOR);
+    }
+}
+
+// Move the player, then go through the door or reach the princess it lands on.
+static enum game_status move_player(struct game *game, enum direction direction) {
+    struct map *map = game_get_current_map(game);
+    struct player *player = game_get_player(game);
+
+    if (!map_move_player(map, player, direction)) {
+        return GAME_RUNNING;
+    }
+
+    unsigned char cell = map_get_cell_value(map, player_get_x(player), player_get_y(player));
+
+    if (cell == (CELL_SCENERY | SCENERY_PRINCESS)) {
+        return GAME_WON;
+    }
+
+    if (cell_get_type(cell) == CELL_DOOR) {
+        int level = door_get_level(cell);
+
+        if (level < game->num_levels) {
+            change_current_level(game, level);
+        } else {
+            fprintf(stderr, "Warning: door points to invalid level %d (ignored)\n", level);
+        }
+    }
+
+    return GAME_RUNNING;
+}
+
+// Keys that work during the game. The current map is read again for every key:
+// a door taken by a previous key of the same frame changes the level.
+static enum game_status handle_game_key(struct game *game, SDLKey key) {
+    switch (key) {
+        case SDLK_UP:
+            return move_player(game, NORTH);
+
+        case SDLK_DOWN:
+            return move_player(game, SOUTH);
+
+        case SDLK_RIGHT:
+            return move_player(game, EAST);
+
+        case SDLK_LEFT:
+            return move_player(game, WEST);
+
+        case SDLK_SPACE:
+            map_set_bomb(game_get_current_map(game), game_get_player(game));
+            return GAME_RUNNING;
+
+        case SDLK_RETURN:
+            open_facing_door(game_get_current_map(game), game_get_player(game));
+            return GAME_RUNNING;
+
+        default:
+            return GAME_RUNNING;
+    }
+}
+
+static enum game_status handle_key(struct game *game, SDL_keysym keysym) {
+    // Ctrl+S, even in pause: quit only once the game is safely saved.
+    if (keysym.sym == SDLK_s && (keysym.mod & KMOD_CTRL)) {
+        return save_game(game) ? GAME_QUIT : GAME_RUNNING;
+    }
+
+    if (keysym.sym == SDLK_p) {
+        toggle_pause(game);
+        return GAME_RUNNING;
+    }
+
+    return game->is_paused ? GAME_RUNNING : handle_game_key(game, keysym.sym);
+}
+
 static enum game_status input_keyboard(struct game *game) {
     assert(game);
 
     SDL_Event event = {0};
-    struct player *player = game_get_player(game);
 
     while (SDL_PollEvent(&event)) {
+        enum game_status status = GAME_RUNNING;
 
-        // Re-read for every event: a door may have changed the level.
-        struct map *map = game_get_current_map(game);
-        int has_moved = 0;
+        if (event.type == SDL_QUIT) {
+            status = GAME_QUIT;
+        } else if (event.type == SDL_KEYDOWN) {
+            status = handle_key(game, event.key.keysym);
+        }
 
-        if (game->is_paused) {
-
-            switch (event.type) {
-
-                case SDL_QUIT:
-                    return GAME_QUIT;
-
-                case SDL_KEYDOWN: {
-                    switch (event.key.keysym.sym) {
-
-                        // case ctrl + s
-                        case SDLK_s:
-                            // Quit only once the game is safely saved.
-                            if ((event.key.keysym.mod & KMOD_CTRL) && save_game(game)) {
-                                return GAME_QUIT;
-                            }
-
-                            break;
-
-                        case SDLK_p:
-                            toggle_pause(game);
-                            break;
-
-                        default:
-                            break;
-                    }
-                }
-
-                default:
-                    break;
-            }
-        } else {
-
-            switch (event.type) {
-
-                case SDL_QUIT:
-                    return GAME_QUIT;
-
-                case SDL_KEYDOWN: {
-                    switch (event.key.keysym.sym) {
-
-                        // case ctrl + s
-                        case SDLK_s:
-                            // Quit only once the game is safely saved.
-                            if ((event.key.keysym.mod & KMOD_CTRL) && save_game(game)) {
-                                return GAME_QUIT;
-                            }
-
-                            break;
-
-                        case SDLK_UP:
-
-                            if (map_move_player(map, player, NORTH)) {
-                                has_moved = 1;
-                            }
-
-                            break;
-
-                        case SDLK_DOWN:
-
-                            if (map_move_player(map, player, SOUTH)) {
-                                has_moved = 1;
-                            }
-
-                            break;
-
-                        case SDLK_RIGHT:
-
-                            if (map_move_player(map, player, EAST)) {
-                                has_moved = 1;
-                            }
-
-                            break;
-
-                        case SDLK_LEFT:
-
-                            if (map_move_player(map, player, WEST)) {
-                                has_moved = 1;
-                            }
-
-                            break;
-
-                        case SDLK_SPACE:
-                            map_set_bomb(map, player);
-                            break;
-
-                        case SDLK_p:
-                            toggle_pause(game);
-                            break;
-
-                            // if pressing enter while looking toward the door
-                        case SDLK_RETURN: {
-
-                            int x_next_player = direction_get_x(player_get_direction(player), player_get_x(player), 1);
-                            int y_next_player = direction_get_y(player_get_direction(player), player_get_y(player), 1);
-
-                            if (map_is_inside(map, x_next_player, y_next_player)) {
-                                unsigned char type = map_get_cell_value(map, x_next_player, y_next_player);
-
-                                if ((cell_get_type(type) == CELL_DOOR && door_get_status(type) == CLOSED) && player_get_num_keys(player)) {
-                                    // opening the door
-                                    map_set_cell_value(map, x_next_player, y_next_player, door_open(type));
-                                    player_dec_num_keys(player);
-                                    sound_play(SOUND_DOOR);
-                                }
-                            }
-
-                            break;
-                        }
-
-                        default:
-                            break;
-                    }
-
-                    if (has_moved) {
-
-                        unsigned char cell = map_get_cell_value(map, player_get_x(player), player_get_y(player));
-
-                        if (cell_get_type(cell) == CELL_DOOR) {
-                            int level = door_get_level(cell);
-
-                            if (level >= 0 && level < game->num_levels) {
-                                change_current_level(game, level);
-                            } else {
-                                fprintf(stderr, "Warning: door points to invalid level %d (ignored)\n", level);
-                            }
-
-                        } else if (cell == (CELL_SCENERY | SCENERY_PRINCESS)) {
-                            return GAME_WON;
-                        }
-                    }
-
-                    break;
-                }
-
-                default:
-                    break;
-            }
+        if (status != GAME_RUNNING) {
+            return status;
         }
     }
 
