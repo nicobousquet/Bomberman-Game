@@ -129,6 +129,94 @@ static void test_monster_meeting_player_costs_a_life(void) {
     map_free(m);
 }
 
+/* ---- characterization: the BFS refactoring must not change these ---- */
+
+static void test_bfs_tie_break_in_open_field(void) {
+    /* Several shortest paths exist: the current choice is to go east first. */
+    struct map *m = map_new(FIX);
+    struct player *p = player_new(3, 3, 5);
+    struct monster_node *mon = monster_node_new(1, 1, BFS_STRATEGY);
+    map_add_monster_node(m, mon);
+
+    force_ready(mon);
+    bfs_move_monster(m, mon, p);
+
+    CHECK_INT_EQ(monster_node_get_x(mon), 2, "tie broken towards the east (x)");
+    CHECK_INT_EQ(monster_node_get_y(mon), 1, "tie broken towards the east (y)");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_bfs_goes_around_a_wall(void) {
+    /* Wall on column 3 except at the bottom row: the only way is via (3,6). */
+    struct map *m = map_new(FIX);
+    for (int y = 0; y < 6; y++) {
+        map_set_cell_value(m, 3, y, CELL_SCENERY | SCENERY_STONE);
+    }
+    struct player *p = player_new(5, 1, 5);
+    struct monster_node *mon = monster_node_new(1, 1, BFS_STRATEGY);
+    map_add_monster_node(m, mon);
+
+    for (int step = 0; step < 14 && !(monster_node_get_x(mon) == 3 && monster_node_get_y(mon) == 6); step++) {
+        force_ready(mon);
+        bfs_move_monster(m, mon, p);
+    }
+
+    CHECK_INT_EQ(monster_node_get_x(mon), 3, "the chaser reaches the gap in the wall (x)");
+    CHECK_INT_EQ(monster_node_get_y(mon), 6, "the chaser reaches the gap in the wall (y)");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_bfs_unreachable_player_falls_back_to_random(void) {
+    struct map *m = map_new(FIX);
+    /* Player walled in at (5,5). */
+    map_set_cell_value(m, 4, 5, CELL_SCENERY | SCENERY_STONE);
+    map_set_cell_value(m, 6, 5, CELL_SCENERY | SCENERY_STONE);
+    map_set_cell_value(m, 5, 4, CELL_SCENERY | SCENERY_STONE);
+    map_set_cell_value(m, 5, 6, CELL_SCENERY | SCENERY_STONE);
+    struct player *p = player_new(5, 5, 5);
+    struct monster_node *mon = monster_node_new(1, 1, BFS_STRATEGY);
+    map_add_monster_node(m, mon);
+
+    force_ready(mon);
+    bfs_move_monster(m, mon, p);
+
+    CHECK_INT_EQ(manhattan(monster_node_get_x(mon), monster_node_get_y(mon), 1, 1), 1,
+                 "unreachable player: the monster wanders one cell");
+
+    player_free(p);
+    map_free(m);
+}
+
+/* ---- the chaser must not recompute its path on every frame ---- */
+
+static void test_blocked_chaser_waits_before_retrying(void) {
+    /* Corridor on row 3; another monster stands in the way. */
+    struct map *m = map_new(FIX);
+    for (int x = 0; x < 7; x++) {
+        map_set_cell_value(m, x, 2, CELL_SCENERY | SCENERY_STONE);
+        map_set_cell_value(m, x, 4, CELL_SCENERY | SCENERY_STONE);
+    }
+    struct player *p = player_new(5, 3, 5);
+    struct monster_node *chaser = monster_node_new(1, 3, BFS_STRATEGY);
+    map_add_monster_node(m, chaser);
+    map_add_monster_node(m, monster_node_new(2, 3, RANDOM_STRATEGY));
+
+    force_ready(chaser);
+    bfs_move_monster(m, chaser, p);
+
+    CHECK_INT_EQ(monster_node_get_x(chaser), 1, "the blocked chaser stays put");
+    timer_update(monster_node_get_timer(chaser));
+    CHECK_INT_EQ(timer_is_over(monster_node_get_timer(chaser)), 0,
+                 "the blocked chaser waits a move period before searching again");
+
+    player_free(p);
+    map_free(m);
+}
+
 void suite_bfs(void) {
     test_bfs_chaser_steps_closer();
     test_guard_chases_when_player_is_near();
@@ -136,4 +224,8 @@ void suite_bfs(void) {
     test_random_monster_steps_to_adjacent_cell();
     test_monster_can_move_rules();
     test_monster_meeting_player_costs_a_life();
+    test_bfs_tie_break_in_open_field();
+    test_bfs_goes_around_a_wall();
+    test_bfs_unreachable_player_falls_back_to_random();
+    test_blocked_chaser_waits_before_retrying();
 }
