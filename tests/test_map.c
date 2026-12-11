@@ -6,7 +6,6 @@
 #include "../sources/include/events.h"
 #include "test_framework.h"
 #include <stdlib.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #define FIX "fixtures/empty7.map"
@@ -458,24 +457,39 @@ static void test_game_maps_are_valid(void) {
     }
 }
 
-static void test_map_with_invalid_cell_is_refused(void) {
-    /* map_new exits on an invalid map: run it in a child process. */
-    fflush(stdout);
-    pid_t pid = fork();
+/* Loads a map file holding `content`, written in a temporary file. */
+static struct map *load_text(const char *content) {
+    char path[] = "/tmp/bombeirb_map_XXXXXX";
+    int fd = mkstemp(path);
+    FILE *file = fd >= 0 ? fdopen(fd, "w") : NULL;
 
-    if (pid == 0) {
-        if (!freopen("/dev/null", "w", stderr)) {
-            _exit(2);
-        }
-        map_free(map_new("fixtures/invalid_cell.map"));
-        _exit(EXIT_SUCCESS);
+    if (!file) {
+        CHECK(0, "cannot create a temporary map file");
+        return NULL;
     }
 
-    int status = 0;
-    waitpid(pid, &status, 0);
+    fputs(content, file);
+    fclose(file);
 
-    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_FAILURE,
-          "a map file with an invalid cell value is refused");
+    struct map *map = map_new(path);
+
+    remove(path);
+
+    return map;
+}
+
+static void test_invalid_map_files_are_refused(void) {
+    CHECK(map_new("fixtures/no_such.map") == NULL, "a missing map file is refused");
+    CHECK(map_new("fixtures/invalid_cell.map") == NULL, "a map file with an invalid cell value is refused");
+    CHECK(load_text("seven by seven\n") == NULL, "a map file without dimensions is refused");
+    CHECK(load_text("0:3\n") == NULL, "a map file with an empty size is refused");
+    CHECK(load_text("2:2\n0 0 0\n") == NULL, "a truncated map file is refused");
+
+    struct map *tiny = load_text("2:1\n0 0\n");
+    CHECK(tiny != NULL, "a small valid map file loads");
+    if (tiny) {
+        map_free(tiny);
+    }
 }
 
 static void test_find_door_to_level(void) {
@@ -564,7 +578,7 @@ void suite_map(void) {
     test_blast_goes_through_the_player();
     test_cell_value_validation();
     test_game_maps_are_valid();
-    test_map_with_invalid_cell_is_refused();
+    test_invalid_map_files_are_refused();
     test_find_door_to_level();
     test_free_cells();
     test_get_monster_at();

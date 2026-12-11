@@ -31,53 +31,99 @@ struct game {
     struct timer *pause_timer; /**< Started when the current pause began; not saved */
 };
 
-struct game *game_new(void) {
+/** Longest name pattern of the level files in GAME_DATA_FILE. */
+#define NAME_PATTERN_LENGTH 50
 
-    struct game *game = xmalloc(sizeof(struct game));
+// Frees a game whose loading failed: maybe no player nor maps yet.
+static void free_partial_game(struct game *game) {
+    if (game->player) {
+        player_free(game->player);
+    }
 
-    memset(game, 0, sizeof(struct game));
+    if (game->list_maps) {
+        for (int i = 0; i < game->num_levels; i++) {
+            if (game->list_maps[i]) {
+                map_free(game->list_maps[i]);
+            }
+        }
 
+        free(game->list_maps);
+    }
+
+    free(game);
+}
+
+// Reads GAME_DATA_FILE: the number of levels, the starting level and position,
+// and the name pattern of the level files. Returns 0, after telling what is
+// wrong, if it is missing or invalid.
+static int read_game_data(struct game *game, int *x_player, int *y_player, char *name_pattern) {
     FILE *data_file = fopen(GAME_DATA_FILE, "r");
 
     if (!data_file) {
-        perror("fopen data file");
-        exit(EXIT_FAILURE);
+        fprintf(stderr, "Cannot open the game data %s: %s\n", GAME_DATA_FILE, strerror(errno));
+        return 0;
     }
 
-    int x_player, y_player;
-    char name_pattern[50];
-
-    if (fscanf(data_file, "%i\n%i:%i,%i\n%49s", &game->num_levels, &game->current_level, &x_player, &y_player, name_pattern) != 5) {
-        fprintf(stderr, "Error reading data from %s\n", GAME_DATA_FILE);
-        exit(EXIT_FAILURE);
-    }
+    int num_read = fscanf(data_file, "%i\n%i:%i,%i\n%49s", &game->num_levels, &game->current_level, x_player, y_player, name_pattern);
 
     fclose(data_file);
+
+    if (num_read != 5) {
+        fprintf(stderr, "Error reading data from %s\n", GAME_DATA_FILE);
+        return 0;
+    }
 
     if (game->num_levels < 1 || game->num_levels > MAX_LEVELS
         || game->current_level < 0 || game->current_level >= game->num_levels) {
         fprintf(stderr, "Invalid levels in %s: %d level(s), starting at level %d\n",
                 GAME_DATA_FILE, game->num_levels, game->current_level);
-        exit(EXIT_FAILURE);
+        return 0;
     }
 
-    game->player = player_new(x_player, y_player, NUM_BOMBS_MAX);
-    game->is_paused = 0;
-    game->pause_timer = timer_new();
-    game->list_maps = xmalloc(game->num_levels * sizeof(struct map *));
+    return 1;
+}
 
+// Loads every level file. Returns 0 if one cannot be loaded (map_new tells why).
+static int load_levels(struct game *game, const char *name_pattern) {
     char map_filename[100];
+
+    game->list_maps = xcalloc(game->num_levels, sizeof(struct map *));
 
     for (int i = 0; i < game->num_levels; i++) {
         snprintf(map_filename, sizeof(map_filename), "%s/%s_%i", MAPS_FOLDER, name_pattern, i);
-        game->list_maps[i] = map_new(map_filename);
+
+        if ((game->list_maps[i] = map_new(map_filename)) == NULL) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+struct game *game_new(void) {
+    struct game *game = xmalloc(sizeof(struct game));
+
+    memset(game, 0, sizeof(struct game));
+
+    int x_player = 0;
+    int y_player = 0;
+    char name_pattern[NAME_PATTERN_LENGTH];
+
+    if (!read_game_data(game, &x_player, &y_player, name_pattern) || !load_levels(game, name_pattern)) {
+        free_partial_game(game);
+        return NULL;
     }
 
     if (!map_is_inside(game_get_current_map(game), x_player, y_player)) {
         fprintf(stderr, "Invalid player position in %s: (%d,%d) is outside level %d\n",
                 GAME_DATA_FILE, x_player, y_player, game->current_level);
-        exit(EXIT_FAILURE);
+        free_partial_game(game);
+        return NULL;
     }
+
+    game->player = player_new(x_player, y_player, NUM_BOMBS_MAX);
+    game->is_paused = 0;
+    game->pause_timer = timer_new();
 
     return game;
 }
@@ -154,25 +200,6 @@ static int read_game_state(struct game *game, FILE *file) {
     return map_is_inside(game->list_maps[game->current_level], player_get_x(game->player), player_get_y(game->player));
 }
 
-// Frees a game whose loading failed: maybe no player nor maps yet.
-static void free_partial_game(struct game *game) {
-    if (game->player) {
-        player_free(game->player);
-    }
-
-    if (game->list_maps) {
-        for (int i = 0; i < game->num_levels; i++) {
-            if (game->list_maps[i]) {
-                map_free(game->list_maps[i]);
-            }
-        }
-
-        free(game->list_maps);
-    }
-
-    free(game);
-}
-
 struct game *game_read(FILE *file) {
     assert(file);
 
@@ -222,39 +249,38 @@ int game_get_current_level(struct game *game) {
     return game->current_level;
 }
 
-// Puts the player where they arrive on the current level, coming from
-// previous_level: on the door leading back (as the rules require), otherwise
-// where they stand if that cell is free on this map, otherwise on the first
-// free cell (so they never end up outside the map or inside an obstacle).
-static void place_player_on_arrival(struct game *game, int previous_level) {
-    struct map *map = game_get_current_map(game);
-    struct player *player = game_get_player(game);
-
-    int x = player_get_x(player);
-    int y = player_get_y(player);
-
-    if (!map_find_door_to_level(map, previous_level, &x, &y)
-        && !map_is_free_cell(map, x, y)
-        && !map_find_free_cell(map, &x, &y)) {
-        fprintf(stderr, "Level %d has no free cell for the player\n", game->current_level);
-        exit(EXIT_FAILURE);
-    }
-
-    player_set_x(player, x);
-    player_set_y(player, y);
+// Finds where the player arrives on `map`, coming from previous_level: on the
+// door leading back (as the rules require), otherwise where they stand (x, y)
+// if that cell is free on this map, otherwise on the first free cell (so they
+// never end up outside the map or inside an obstacle). Returns 0 if the map
+// has no room for the player.
+static int find_arrival_cell(struct map *map, int previous_level, int *x, int *y) {
+    return map_find_door_to_level(map, previous_level, x, y)
+           || map_is_free_cell(map, *x, *y)
+           || map_find_free_cell(map, x, y);
 }
 
+// Takes the player to another level. A level with no room for the player is
+// not entered: the player stays where they are.
 static void change_current_level(struct game *game, int level) {
     assert(game);
 
-    int previous_level = game->current_level;
+    struct player *player = game_get_player(game);
+    int x = player_get_x(player);
+    int y = player_get_y(player);
+
+    if (!find_arrival_cell(game->list_maps[level], game->current_level, &x, &y)) {
+        fprintf(stderr, "Warning: level %d has no free cell for the player (door ignored)\n", level);
+        return;
+    }
 
     game_set_current_level(game, level);
-    place_player_on_arrival(game, previous_level);
+    player_set_x(player, x);
+    player_set_y(player, y);
 
     events_emit(EVENT_LEVEL_CHANGED);
 
-    player_set_num_bombs(game_get_player(game), NUM_BOMBS_MAX);
+    player_set_num_bombs(player, NUM_BOMBS_MAX);
 }
 
 // Pauses or resumes the game. Timers run on the wall clock, so on resume

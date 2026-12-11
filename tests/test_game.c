@@ -107,6 +107,27 @@ static void test_arrival_never_inside_an_obstacle(void) {
     game_free(game);
 }
 
+/* A door to a level where the player cannot be placed is not taken: the game
+ * goes on, on the same level. */
+static void test_door_to_a_full_level_is_not_taken(void) {
+    struct game *game = game_new();
+    struct map *full_level = get_level(game, 1);
+
+    for (int x = 0; x < map_get_width(full_level); x++) {
+        for (int y = 0; y < map_get_height(full_level); y++) {
+            map_set_cell_value(full_level, x, y, CELL_SCENERY | SCENERY_STONE);
+        }
+    }
+    stand_before_door(game);
+
+    events_clear();
+    CHECK_INT_EQ(PLAY(game, COMMAND_MOVE_EAST), GAME_RUNNING, "a door to a full level does not stop the game");
+    CHECK_INT_EQ(game_get_current_level(game), 0, "the player stays on their level");
+    CHECK_INT_EQ(events_take(EVENT_LEVEL_CHANGED), 0, "no level change is reported");
+
+    game_free(game);
+}
+
 static void test_bomb_on_left_level_still_explodes(void) {
     struct game *game = game_new();
     struct map *old_level = game_get_current_map(game);
@@ -422,6 +443,67 @@ static void test_successful_save_quits_and_reloads(const char *game_dir) {
     game_free(game);
 }
 
+/* ---- loading a new game ---- */
+
+static void write_file(const char *path, const char *content) {
+    FILE *file = fopen(path, "w");
+
+    if (file) {
+        fputs(content, file);
+        fclose(file);
+    }
+}
+
+/* Runs game_new in a temporary game folder holding this data file (none if
+ * NULL) and this level 0 (none if NULL), then removes the folder. */
+static struct game *new_game_from(const char *game_dir, const char *data, const char *map_0) {
+    char dir[] = "/tmp/bombeirb_test_XXXXXX";
+
+    if (!mkdtemp(dir) || chdir(dir) != 0 || mkdir("data", 0700) != 0 || mkdir("maps", 0700) != 0) {
+        CHECK(0, "cannot create a temporary game folder");
+        return NULL;
+    }
+
+    if (data) {
+        write_file("data/game_data.txt", data);
+    }
+
+    if (map_0) {
+        write_file("maps/map_0", map_0);
+    }
+
+    struct game *game = game_new();
+
+    remove("data/game_data.txt");
+    remove("maps/map_0");
+    rmdir("data");
+    rmdir("maps");
+
+    if (chdir(game_dir) != 0) {
+        CHECK(0, "cannot go back to the game folder");
+    }
+    rmdir(dir);
+
+    return game;
+}
+
+#define SMALL_MAP "2:2\n0 0 0 0\n"
+
+static void test_invalid_game_data_is_refused(const char *game_dir) {
+    CHECK(new_game_from(game_dir, NULL, SMALL_MAP) == NULL, "no data file: no game");
+    CHECK(new_game_from(game_dir, "nonsense\n", SMALL_MAP) == NULL, "unreadable data file: no game");
+    CHECK(new_game_from(game_dir, "0\n0:1,0\nmap\n", SMALL_MAP) == NULL, "no level at all: no game");
+    CHECK(new_game_from(game_dir, "2\n0:1,0\nmap\n", SMALL_MAP) == NULL, "a missing level file: no game");
+    CHECK(new_game_from(game_dir, "1\n0:1,0\nmap\n", "2:2\n0 0 0\n") == NULL, "an invalid level: no game");
+    CHECK(new_game_from(game_dir, "1\n0:5,5\nmap\n", SMALL_MAP) == NULL, "a player outside the level: no game");
+
+    struct game *game = new_game_from(game_dir, "1\n0:1,0\nmap\n", SMALL_MAP);
+    CHECK(game != NULL, "valid data and level: the game loads");
+    if (game) {
+        game_free(game);
+    }
+}
+
 /* The view opens the window at the size of the current level on its first
  * display (the logic itself never touches the video). */
 static void test_view_fits_the_window_to_the_level(void) {
@@ -464,6 +546,7 @@ void suite_game(void) {
         test_keys_after_door_apply_to_new_level();
         test_arrival_on_the_door_back();
         test_arrival_never_inside_an_obstacle();
+        test_door_to_a_full_level_is_not_taken();
         test_bomb_on_left_level_still_explodes();
         test_reaching_the_princess_wins();
         test_quit_stops_at_once();
@@ -478,6 +561,7 @@ void suite_game(void) {
         if (getcwd(game_dir, sizeof(game_dir))) {
             test_successful_save_quits_and_reloads(game_dir);
             test_failed_save_keeps_playing(game_dir);
+            test_invalid_game_data_is_refused(game_dir);
         }
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }

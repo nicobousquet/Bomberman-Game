@@ -4,8 +4,9 @@
 #include <stdio.h>
 
 /**
- * @brief Create a new game.
- * @return A pointer to the newly created game.
+ * @brief Create a new game from GAME_DATA_FILE and the level files it names.
+ * @return A pointer to the newly created game, or NULL (after telling why on
+ * stderr) if the data file or a level file is missing or invalid.
  */
 struct game *game_new(void);
 

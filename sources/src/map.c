@@ -6,6 +6,7 @@
 #include "../include/constant.h"
 #include "../include/misc.h"
 #include <assert.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,27 +26,21 @@ struct map {
     struct monster_node *monster_head; /**< Head of the monsters' linked list */
 };
 
-struct map *map_new(char *filename) {
-    assert(filename);
+static int is_map_size_valid(int width, int height) {
+    return width >= 1 && width <= MAP_MAX_SIZE && height >= 1 && height <= MAP_MAX_SIZE;
+}
 
-    struct map *map = xmalloc(sizeof(struct map));
-
-    memset(map, 0, sizeof(struct map));
-
-    FILE *fp = fopen(filename, "rb");
-    if (!fp) {
-        perror("fopen map file");
-        exit(EXIT_FAILURE);
-    }
-
+// Reads the dimensions and the cells of a map file. Returns 0, after telling
+// what is wrong, if they are missing or invalid.
+static int read_map_file(struct map *map, FILE *fp, const char *filename) {
     if (fscanf(fp, "%i:%i\n", &(map->width), &(map->height)) != 2) {
         fprintf(stderr, "Error reading map dimensions in %s\n", filename);
-        exit(EXIT_FAILURE);
+        return 0;
     }
 
-    if (map->width <= 0 || map->height <= 0 || map->width > MAP_MAX_SIZE || map->height > MAP_MAX_SIZE) {
+    if (!is_map_size_valid(map->width, map->height)) {
         fprintf(stderr, "Invalid map dimensions in %s: %d:%d\n", filename, map->width, map->height);
-        exit(EXIT_FAILURE);
+        return 0;
     }
 
     map->grid = xmalloc(sizeof(unsigned char) * (map->width * map->height));
@@ -53,21 +48,21 @@ struct map *map_new(char *filename) {
     for (int i = 0; i < map->width * map->height; i++) {
         if (fscanf(fp, "%hhu", &(map->grid[i])) != 1) {
             fprintf(stderr, "Error reading map grid in %s (cell %d)\n", filename, i);
-            exit(EXIT_FAILURE);
+            return 0;
         }
 
         if (!map_is_cell_value_valid(map->grid[i])) {
             fprintf(stderr, "Invalid cell value %d (0x%02x) in %s at (%d,%d)\n",
                     map->grid[i], map->grid[i], filename, i % map->width, i / map->width);
-            exit(EXIT_FAILURE);
+            return 0;
         }
     }
 
-    fclose(fp);
+    return 1;
+}
 
-    map->bomb_head = NULL;
-    map->monster_head = NULL;
-
+// Turns the bombs and monsters drawn in the grid into the map's lists.
+static void extract_bombs_and_monsters(struct map *map) {
     for (int i = 0; i < map_get_width(map); i++) {
         for (int j = 0; j < map_get_height(map); j++) {
 
@@ -82,6 +77,32 @@ struct map *map_new(char *filename) {
             }
         }
     }
+}
+
+struct map *map_new(char *filename) {
+    assert(filename);
+
+    FILE *fp = fopen(filename, "rb");
+
+    if (!fp) {
+        fprintf(stderr, "Cannot open the map file %s: %s\n", filename, strerror(errno));
+        return NULL;
+    }
+
+    struct map *map = xmalloc(sizeof(struct map));
+
+    memset(map, 0, sizeof(struct map));
+
+    int is_read = read_map_file(map, fp, filename);
+
+    fclose(fp);
+
+    if (!is_read) {
+        map_free(map); // frees whatever was read so far
+        return NULL;
+    }
+
+    extract_bombs_and_monsters(map);
 
     return map;
 }
@@ -138,10 +159,6 @@ void map_write(struct map *map, FILE *file) {
     for (struct monster_node *current = map->monster_head; current != NULL; current = monster_node_get_next(current)) {
         monster_node_write(current, file);
     }
-}
-
-static int is_map_size_valid(int width, int height) {
-    return width >= 1 && width <= MAP_MAX_SIZE && height >= 1 && height <= MAP_MAX_SIZE;
 }
 
 // Reads the dimensions and the cells. Returns 0 if they are missing or invalid.

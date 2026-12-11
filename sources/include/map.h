@@ -12,7 +12,8 @@
 /**
  * @brief Create a new map from the file filename.
  * @param filename The filename to read the map from.
- * @return A pointer to the newly created map.
+ * @return A pointer to the newly created map, or NULL (after telling why on
+ * stderr) if the file cannot be read or does not hold a valid map.
  */
 struct map *map_new(char *filename);
 

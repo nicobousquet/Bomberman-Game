@@ -80,6 +80,7 @@ int main(int argc, char *argv[]) {
 
     int continue_save = (choice == MENU_CONTINUE);
     int running = 1;
+    int exit_status = EXIT_SUCCESS;
 
     while (running) {
 
@@ -89,6 +90,13 @@ int main(int argc, char *argv[]) {
 
         if (!game) {
             game = game_new();
+        }
+
+        if (!game) {
+            // game_new told on stderr what is wrong with the data or a level.
+            fprintf(stderr, "Cannot start a new game: check %s and the levels in %s/\n", GAME_DATA_FILE, MAPS_FOLDER);
+            exit_status = EXIT_FAILURE;
+            break;
         }
 
         continue_save = 0; // replays always start a fresh game
@@ -132,5 +140,5 @@ int main(int argc, char *argv[]) {
     sound_free();
     SDL_Quit();
 
-    return EXIT_SUCCESS;
+    return exit_status;
 }

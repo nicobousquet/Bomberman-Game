@@ -1,4 +1,5 @@
 #include "../include/direction.h"
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -46,7 +47,8 @@ enum direction direction_get_from_coordinates(int x_src, int y_src, int x_dest, 
         return SOUTH;
     }
 
-    // Not a system error: perror would print an unrelated errno.
-    fprintf(stderr, "No direction from (%d,%d) to (%d,%d)\n", x_src, y_src, x_dest, y_dest);
-    exit(EXIT_FAILURE);
+    // Only ever asked for two cells on the same row or column: a programming error.
+    assert(!"the cells are neither on the same row nor on the same column");
+
+    return NORTH;
 }
