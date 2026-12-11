@@ -5,6 +5,14 @@
 #include "cell_types.h"
 #include <SDL/SDL.h>
 
+/**
+ * @brief Load an image from the specified filename.
+ * @param filename The path to the image file.
+ * @return The loaded SDL surface.
+ * @note If the image loading fails, the program stops with an error.
+ */
+SDL_Surface *image_load(const char *filename);
+
 struct sprites *sprites_new();
 
 /**

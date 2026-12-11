@@ -1,5 +1,6 @@
 #include "../include/menu.h"
 #include "../include/window.h"
+#include "../include/sprites.h"
 #include "../include/misc.h"
 #include "../include/constant.h"
 #include "../include/sound.h"

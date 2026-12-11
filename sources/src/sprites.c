@@ -2,6 +2,17 @@
 #include "../include/misc.h"
 #include "../include/constant.h"
 #include <assert.h>
+#include <SDL/SDL_image.h>
+
+SDL_Surface *image_load(const char *filename) {
+    SDL_Surface *img = IMG_Load(filename);
+
+    if (!img) {
+        error("IMG_Load: %s\n", IMG_GetError());
+    }
+
+    return img;
+}
 
 #define MAP_CASE           "sprite/wood_box.png"
 #define MAP_KEY            "sprite/key.png"

@@ -2,6 +2,7 @@
 #include "../include/constant.h"
 #include "../include/misc.h"
 #include <assert.h>
+#include <string.h>
 #include <stdlib.h>
 
 /**

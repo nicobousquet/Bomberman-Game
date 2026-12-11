@@ -4,6 +4,7 @@
 #include "../include/timer.h"
 #include "../include/events.h"
 #include <assert.h>
+#include <string.h>
 #include <stdlib.h>
 
 /**
