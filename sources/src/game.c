@@ -354,27 +354,28 @@ static enum game_status move_player(struct game *game, enum direction direction)
     return GAME_RUNNING;
 }
 
-// Keys that work during the game. The current map is read again for every key:
-// a door taken by a previous key of the same frame changes the level.
-static enum game_status handle_game_key(struct game *game, SDLKey key) {
-    switch (key) {
-        case SDLK_UP:
+// Commands that work only while playing. The current map is read again for
+// every command: a door taken by a previous command of the same tick changes
+// the level.
+static enum game_status play_command(struct game *game, enum game_command command) {
+    switch (command) {
+        case COMMAND_MOVE_NORTH:
             return move_player(game, NORTH);
 
-        case SDLK_DOWN:
+        case COMMAND_MOVE_SOUTH:
             return move_player(game, SOUTH);
 
-        case SDLK_RIGHT:
+        case COMMAND_MOVE_EAST:
             return move_player(game, EAST);
 
-        case SDLK_LEFT:
+        case COMMAND_MOVE_WEST:
             return move_player(game, WEST);
 
-        case SDLK_SPACE:
+        case COMMAND_DROP_BOMB:
             map_set_bomb(game_get_current_map(game), game_get_player(game));
             return GAME_RUNNING;
 
-        case SDLK_RETURN:
+        case COMMAND_OPEN_DOOR:
             open_facing_door(game_get_current_map(game), game_get_player(game));
             return GAME_RUNNING;
 
@@ -383,33 +384,28 @@ static enum game_status handle_game_key(struct game *game, SDLKey key) {
     }
 }
 
-static enum game_status handle_key(struct game *game, SDL_keysym keysym) {
-    // Ctrl+S, even in pause: quit only once the game is safely saved.
-    if (keysym.sym == SDLK_s && (keysym.mod & KMOD_CTRL)) {
-        return save_game(game) ? GAME_QUIT : GAME_RUNNING;
-    }
+static enum game_status handle_command(struct game *game, enum game_command command) {
+    switch (command) {
+        case COMMAND_QUIT:
+            return GAME_QUIT;
 
-    if (keysym.sym == SDLK_p) {
-        toggle_pause(game);
-        return GAME_RUNNING;
-    }
+        case COMMAND_SAVE:
+            // Even in pause: quit only once the game is safely saved.
+            return save_game(game) ? GAME_QUIT : GAME_RUNNING;
 
-    return game->is_paused ? GAME_RUNNING : handle_game_key(game, keysym.sym);
+        case COMMAND_PAUSE:
+            toggle_pause(game);
+            return GAME_RUNNING;
+
+        default:
+            return game->is_paused ? GAME_RUNNING : play_command(game, command);
+    }
 }
 
-static enum game_status input_keyboard(struct game *game) {
-    assert(game);
-
-    SDL_Event event = {0};
-
-    while (SDL_PollEvent(&event)) {
-        enum game_status status = GAME_RUNNING;
-
-        if (event.type == SDL_QUIT) {
-            status = GAME_QUIT;
-        } else if (event.type == SDL_KEYDOWN) {
-            status = handle_key(game, event.key.keysym);
-        }
+// Applies the commands in order, stopping at the first one that ends the game.
+static enum game_status handle_commands(struct game *game, const enum game_command *commands, int num_commands) {
+    for (int i = 0; i < num_commands; i++) {
+        enum game_status status = handle_command(game, commands[i]);
 
         if (status != GAME_RUNNING) {
             return status;
@@ -419,20 +415,22 @@ static enum game_status input_keyboard(struct game *game) {
     return GAME_RUNNING;
 }
 
-enum game_status game_update(struct game *game) {
+enum game_status game_update(struct game *game, const enum game_command *commands, int num_commands) {
     assert(game);
+    assert(num_commands >= 0);
+    assert(commands != NULL || num_commands == 0);
 
     struct player *player = game_get_player(game);
 
     assert(player);
 
-    enum game_status status = input_keyboard(game);
+    enum game_status status = handle_commands(game, commands, num_commands);
 
     if (status != GAME_RUNNING) {
         return status;
     }
 
-    // Fetched after the input: the player may just have gone through a door.
+    // Fetched after the commands: the player may just have gone through a door.
     struct map *map = game_get_current_map(game);
 
     assert(map);

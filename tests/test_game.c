@@ -20,24 +20,13 @@
 #define DOOR_X 17
 #define DOOR_Y 13
 
-static void drain_events(void) {
-    SDL_Event event;
+/* One game tick with the given commands, in this order. */
+#define PLAY(game, ...) \
+    game_update((game), (const enum game_command[]) {__VA_ARGS__}, \
+                (int) (sizeof((enum game_command[]) {__VA_ARGS__}) / sizeof(enum game_command)))
 
-    while (SDL_PollEvent(&event)) {
-    }
-}
-
-static void push_key(SDLKey key) {
-    SDL_Event event;
-
-    memset(&event, 0, sizeof(event));
-    event.type = SDL_KEYDOWN;
-    event.key.type = SDL_KEYDOWN;
-    event.key.state = SDL_PRESSED;
-    event.key.keysym.sym = key;
-
-    SDL_PushEvent(&event);
-}
+/* One game tick without any command. */
+#define TICK(game) game_update((game), NULL, 0)
 
 /* Keys queued in the same frame as a level change must act on the new level,
  * never on the level the player just left. */
@@ -50,12 +39,9 @@ static void test_keys_after_door_apply_to_new_level(void) {
     player_set_x(player, DOOR_X - 1);
     player_set_y(player, DOOR_Y);
 
-    drain_events();
-    push_key(SDLK_RIGHT); /* step onto the door -> level 1 */
-    push_key(SDLK_SPACE); /* same frame: drop a bomb */
-
-    game_update(game);
-    game_update(game);
+    PLAY(game, COMMAND_MOVE_EAST,   /* step onto the door -> level 1 */
+               COMMAND_DROP_BOMB); /* same tick: drop a bomb */
+    TICK(game);
 
     CHECK_INT_EQ(game_get_current_level(game), 1, "door leads to level 1");
     CHECK(map_get_bomb_head(game_get_current_map(game)) != NULL,
@@ -93,10 +79,8 @@ static void test_arrival_on_the_door_back(void) {
     map_set_cell_value(get_level(game, 1), 5, 5, CELL_DOOR | LEVEL1 | OPENED);
     stand_before_door(game);
 
-    drain_events();
     events_clear();
-    push_key(SDLK_RIGHT);
-    game_update(game);
+    PLAY(game, COMMAND_MOVE_EAST);
 
     CHECK_INT_EQ(game_get_current_level(game), 1, "door leads to level 1");
     CHECK_INT_EQ(events_take(EVENT_LEVEL_CHANGED), 1, "the level change is reported");
@@ -114,9 +98,7 @@ static void test_arrival_never_inside_an_obstacle(void) {
     map_set_cell_value(get_level(game, 1), DOOR_X, DOOR_Y, CELL_SCENERY | SCENERY_STONE);
     stand_before_door(game);
 
-    drain_events();
-    push_key(SDLK_RIGHT);
-    game_update(game);
+    PLAY(game, COMMAND_MOVE_EAST);
 
     CHECK_INT_EQ(game_get_current_level(game), 1, "door leads to level 1");
     CHECK_INT_EQ(map_is_free_cell(game_get_current_map(game), player_get_x(player), player_get_y(player)), 1,
@@ -132,17 +114,15 @@ static void test_bomb_on_left_level_still_explodes(void) {
     stand_before_door(game);
     map_set_cell_value(old_level, DOOR_X - 1, DOOR_Y - 1, CELL_BOX); /* north of the bomb */
 
-    drain_events();
-    push_key(SDLK_SPACE); /* bomb on level 0 */
-    push_key(SDLK_RIGHT); /* then leave for level 1 */
-    game_update(game);
+    PLAY(game, COMMAND_DROP_BOMB,  /* bomb on level 0 */
+               COMMAND_MOVE_EAST); /* then leave for level 1 */
 
     CHECK_INT_EQ(game_get_current_level(game), 1, "player left level 0");
     CHECK(map_get_bomb_head(old_level) != NULL, "the bomb stayed on level 0");
 
     for (int i = 0; i < 12 && map_get_bomb_head(old_level) != NULL; i++) {
         timer_set_start_time(bomb_node_get_timer(map_get_bomb_head(old_level)), -100000);
-        game_update(game);
+        TICK(game);
     }
 
     CHECK(map_get_bomb_head(old_level) == NULL, "the bomb on level 0 exploded anyway");
@@ -152,7 +132,7 @@ static void test_bomb_on_left_level_still_explodes(void) {
     game_free(game);
 }
 
-/* ---- keyboard ---- */
+/* ---- commands ---- */
 
 static void test_reaching_the_princess_wins(void) {
     struct game *game = game_new();
@@ -162,10 +142,16 @@ static void test_reaching_the_princess_wins(void) {
     player_set_x(player, DOOR_X - 1);
     player_set_y(player, DOOR_Y);
 
-    drain_events();
-    push_key(SDLK_RIGHT);
+    CHECK_INT_EQ(PLAY(game, COMMAND_MOVE_EAST), GAME_WON, "stepping on the princess wins the game");
 
-    CHECK_INT_EQ(game_update(game), GAME_WON, "stepping on the princess wins the game");
+    game_free(game);
+}
+
+static void test_quit_stops_at_once(void) {
+    struct game *game = game_new();
+
+    CHECK_INT_EQ(PLAY(game, COMMAND_QUIT, COMMAND_DROP_BOMB), GAME_QUIT, "quit ends the game");
+    CHECK(map_get_bomb_head(game_get_current_map(game)) == NULL, "commands after quit are ignored");
 
     game_free(game);
 }
@@ -188,18 +174,15 @@ static void test_enter_opens_the_facing_door_with_a_key(void) {
     face_closed_door(game);
     int keys_before = player_get_num_keys(player);
 
-    drain_events();
     events_clear();
-    push_key(SDLK_RETURN);
-    game_update(game);
+    PLAY(game, COMMAND_OPEN_DOOR);
 
     CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | CLOSED,
                  "without a key the door stays closed");
     CHECK_INT_EQ(events_take(EVENT_DOOR_OPENED), 0, "a door that stays closed is not reported");
 
     player_inc_num_keys(player);
-    push_key(SDLK_RETURN);
-    game_update(game);
+    PLAY(game, COMMAND_OPEN_DOOR);
 
     CHECK_INT_EQ(map_get_cell_value(map, DOOR_X, DOOR_Y), CELL_DOOR | LEVEL2 | OPENED,
                  "with a key, Enter opens the facing door");
@@ -215,12 +198,7 @@ static void test_moves_are_ignored_while_paused(void) {
     int x = player_get_x(player);
     int y = player_get_y(player);
 
-    drain_events();
-    push_key(SDLK_p);
-    push_key(SDLK_RIGHT);
-    push_key(SDLK_DOWN);
-    push_key(SDLK_SPACE);
-    game_update(game);
+    PLAY(game, COMMAND_PAUSE, COMMAND_MOVE_EAST, COMMAND_MOVE_SOUTH, COMMAND_DROP_BOMB);
 
     CHECK(player_get_x(player) == x && player_get_y(player) == y, "the player does not move while paused");
     CHECK(map_get_bomb_head(game_get_current_map(game)) == NULL, "no bomb is dropped while paused");
@@ -239,16 +217,12 @@ static void test_pause_freezes_bombs(void) {
     int x = player_get_x(player);
     int y = player_get_y(player);
 
-    drain_events();
-    push_key(SDLK_SPACE);
-    game_update(game); /* bomb dropped and lit: first fuse step */
+    PLAY(game, COMMAND_DROP_BOMB); /* bomb dropped and lit: first fuse step */
     CHECK_INT_EQ(map_get_cell_value(map, x, y), CELL_BOMB | TTL4, "the bomb is lit");
 
-    push_key(SDLK_p);
-    game_update(game); /* pause */
+    PLAY(game, COMMAND_PAUSE); /* pause */
     SDL_Delay(PAUSE_TEST_DELAY_MS);
-    push_key(SDLK_p);
-    game_update(game); /* resume, then bombs are updated */
+    PLAY(game, COMMAND_PAUSE); /* resume, then bombs are updated */
 
     CHECK_INT_EQ(map_get_cell_value(map, x, y), CELL_BOMB | TTL4,
                  "the time spent in pause does not burn the fuse");
@@ -264,19 +238,6 @@ static void test_pause_freezes_bombs(void) {
 #define SAVE_NUM_LEVELS_OFFSET 8
 #define SAVE_CURRENT_LEVEL_OFFSET 12
 #define SAVE_PLAYER_X_OFFSET 20
-
-static void push_ctrl_s(void) {
-    SDL_Event event;
-
-    memset(&event, 0, sizeof(event));
-    event.type = SDL_KEYDOWN;
-    event.key.type = SDL_KEYDOWN;
-    event.key.state = SDL_PRESSED;
-    event.key.keysym.sym = SDLK_s;
-    event.key.keysym.mod = KMOD_LCTRL;
-
-    SDL_PushEvent(&event);
-}
 
 static void patch_save_int(FILE *f, long offset, int value) {
     fseek(f, offset, SEEK_SET);
@@ -392,9 +353,7 @@ static void test_failed_save_keeps_playing(const char *game_dir) {
     }
 
     /* No backup/ folder at all. */
-    drain_events();
-    push_ctrl_s();
-    CHECK_INT_EQ(game_update(game), GAME_RUNNING, "no backup folder: the game goes on");
+    CHECK_INT_EQ(PLAY(game, COMMAND_SAVE), GAME_RUNNING, "no backup folder: the game goes on");
 
     /* backup/data.bin exists, but the temporary file cannot be created. */
     mkdir("backup", 0700);
@@ -403,8 +362,7 @@ static void test_failed_save_keeps_playing(const char *game_dir) {
     fclose(old);
     mkdir("backup/data.bin.tmp", 0700);
 
-    push_ctrl_s();
-    CHECK_INT_EQ(game_update(game), GAME_RUNNING, "unwritable save: the game goes on");
+    CHECK_INT_EQ(PLAY(game, COMMAND_SAVE), GAME_RUNNING, "unwritable save: the game goes on");
 
     old = fopen("backup/data.bin", "rb");
     char content[8] = {0};
@@ -436,9 +394,7 @@ static void test_successful_save_quits_and_reloads(const char *game_dir) {
         return;
     }
 
-    drain_events();
-    push_ctrl_s();
-    CHECK_INT_EQ(game_update(game), GAME_QUIT, "Ctrl+S saves then quits");
+    CHECK_INT_EQ(PLAY(game, COMMAND_SAVE), GAME_QUIT, "Ctrl+S saves then quits");
     CHECK(!file_exists("backup/data.bin.tmp"), "no temporary file is left behind");
 
     char save_path[4096];
@@ -499,7 +455,7 @@ void suite_game(void) {
         return;
     }
 
-    /* Headless video: SDL 1.2 delivers keyboard events only with video. */
+    /* Headless video, for the view test. */
     setenv("SDL_VIDEODRIVER", "dummy", 1);
 
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
@@ -510,6 +466,7 @@ void suite_game(void) {
         test_arrival_never_inside_an_obstacle();
         test_bomb_on_left_level_still_explodes();
         test_reaching_the_princess_wins();
+        test_quit_stops_at_once();
         test_enter_opens_the_facing_door_with_a_key();
         test_moves_are_ignored_while_paused();
         test_pause_freezes_bombs();

@@ -5,6 +5,7 @@ int tests_run = 0;
 int tests_failed = 0;
 
 void suite_events(void);
+void suite_input(void);
 void suite_direction(void);
 void suite_timer(void);
 void suite_player(void);
@@ -24,6 +25,7 @@ int main(void) {
     }
 
     RUN_SUITE(suite_events);
+    RUN_SUITE(suite_input);
     RUN_SUITE(suite_direction);
     RUN_SUITE(suite_timer);
     RUN_SUITE(suite_player);

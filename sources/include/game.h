@@ -69,10 +69,30 @@ enum game_status {
 };
 
 /**
- * @brief Update the game state.
+ * @brief What the player asks the game to do. The game does not know where
+ * commands come from: input.c turns the keyboard into commands.
+ */
+enum game_command {
+    COMMAND_MOVE_NORTH, /**< Move one cell up. */
+    COMMAND_MOVE_SOUTH, /**< Move one cell down. */
+    COMMAND_MOVE_EAST,  /**< Move one cell right. */
+    COMMAND_MOVE_WEST,  /**< Move one cell left. */
+    COMMAND_DROP_BOMB,  /**< Drop a bomb where the player stands. */
+    COMMAND_OPEN_DOOR,  /**< Open the closed door the player faces, with a key. */
+    COMMAND_PAUSE,      /**< Pause, or resume the paused game. */
+    COMMAND_SAVE,       /**< Save the game, then quit if the save succeeded. */
+    COMMAND_QUIT        /**< Quit without saving. */
+};
+
+/**
+ * @brief Update the game state: apply the commands in order, then let the
+ * bombs and monsters act. Moves, bombs and doors are ignored while paused;
+ * the commands following one that ends the game are ignored.
  * @param game A pointer to the game.
+ * @param commands The commands of this tick (may be NULL if there are none).
+ * @param num_commands The number of commands.
  * @return The status of the game after this update tick.
  */
-enum game_status game_update(struct game *game);
+enum game_status game_update(struct game *game, const enum game_command *commands, int num_commands);
 
 #endif /* GAME_H */

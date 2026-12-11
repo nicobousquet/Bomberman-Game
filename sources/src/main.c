@@ -1,5 +1,6 @@
 #include "../include/game.h"
 #include "../include/view.h"
+#include "../include/input.h"
 #include "../include/menu.h"
 #include "../include/sound.h"
 #include "../include/window.h"
@@ -99,7 +100,10 @@ int main(int argc, char *argv[]) {
         while (status == GAME_RUNNING) {
             timer_start(timer, ideal_duration);
 
-            status = game_update(game);
+            enum game_command commands[INPUT_MAX_COMMANDS];
+            int num_commands = input_read(commands, INPUT_MAX_COMMANDS);
+
+            status = game_update(game, commands, num_commands);
             sound_play_events();
             view_display(view, game);
 
