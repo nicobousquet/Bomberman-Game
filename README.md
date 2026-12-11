@@ -104,7 +104,7 @@ codage suivant
 
 #### Porte
 
-Le bit b0 code l’état de la porte : **0** = fermée, **1** = ouverte. Les
+Le bit b0 code l’état de la porte : **0** = ouverte, **1** = fermée. Les
 bits b3-b1 codent le numéro de la carte atteignable en
 franchissant la porte (8 niveaux maximum possibles).
 
@@ -141,7 +141,7 @@ suivantes :
 -   Chaque cellule de la carte est définie en respectant le codage
     défini au début du sujet, en format décimal. Ainsi, une porte
     ouverte donnant accès au niveau 5 donne un codage binaire de
-    `[0011][101][1]` = 59 en décimal.
+    `[0011][101][0]` = 58 en décimal.
 
 Comme nous n’utilisons que 3 bits pour coder les différentes carte du jeu, il y a un maximum de 8 niveaux possibles. Le premier niveau est toujours le niveau **0**. L’exemple ci-dessous illustre le codage d’une carte de 3 par 2. Le symbole `_` représente un espace.
 
