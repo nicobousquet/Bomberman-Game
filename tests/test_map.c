@@ -4,6 +4,9 @@
 #include "../sources/include/direction.h"
 #include "../sources/include/timer.h"
 #include "test_framework.h"
+#include <stdlib.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #define FIX "fixtures/empty7.map"
 
@@ -396,6 +399,74 @@ static void test_blast_goes_through_the_player(void) {
     map_free(m);
 }
 
+static void test_cell_value_validation(void) {
+    const unsigned char valid[] = {
+        CELL_EMPTY,
+        CELL_SCENERY | SCENERY_STONE, CELL_SCENERY | SCENERY_TREE, CELL_SCENERY | SCENERY_PRINCESS,
+        CELL_BOX, CELL_BOX | BONUS_LIFE, CELL_BOX | RANDOM, CELL_BOX | RANDOM | 1,
+        CELL_BOX | BONUS_MONSTER, CELL_BOX | BONUS_MONSTER | 1,
+        CELL_DOOR | LEVEL3 | CLOSED, CELL_DOOR | LEVEL8 | OPENED,
+        CELL_KEY,
+        CELL_BONUS | BONUS_BOMB_RANGE_DEC, CELL_BONUS | BONUS_LIFE,
+        CELL_MONSTER | RANDOM_STRATEGY, CELL_MONSTER | GUARD_STRATEGY,
+        CELL_BOMB | EXPLODING, CELL_BOMB | TTL4,
+    };
+    const unsigned char invalid[] = {
+        CELL_EMPTY | 1,                         /* empty cell with a subtype */
+        CELL_SCENERY, CELL_SCENERY | 3,         /* unknown scenery */
+        CELL_BOX | BONUS_BOMB_RANGE_INC | 1,    /* 0x25: odd non-monster bonus */
+        CELL_KEY | 1,
+        CELL_BONUS, CELL_BONUS | RANDOM, CELL_BONUS | BONUS_MONSTER, CELL_BONUS | 3,
+        CELL_MONSTER | 3,                       /* unknown strategy */
+        CELL_BOMB | 5,                          /* beyond TTL4 */
+        0x80, 0xff,                             /* unknown cell type */
+    };
+
+    int accepted = 0;
+    for (size_t i = 0; i < sizeof(valid); i++) {
+        accepted += map_is_cell_value_valid(valid[i]);
+    }
+    CHECK_INT_EQ(accepted, (int) sizeof(valid), "every documented cell value is accepted");
+
+    int rejected = 0;
+    for (size_t i = 0; i < sizeof(invalid); i++) {
+        rejected += !map_is_cell_value_valid(invalid[i]);
+    }
+    CHECK_INT_EQ(rejected, (int) sizeof(invalid), "every meaningless cell value is rejected");
+}
+
+static void test_game_maps_are_valid(void) {
+    /* The levels listed in data/game_data.txt (3 levels) must keep loading. */
+    char path[64];
+
+    for (int level = 0; level < 3; level++) {
+        snprintf(path, sizeof(path), "../sources/maps/map_%d", level);
+        struct map *m = map_new(path);
+        CHECK(m != NULL, "a map of the game loads");
+        map_free(m);
+    }
+}
+
+static void test_map_with_invalid_cell_is_refused(void) {
+    /* map_new exits on an invalid map: run it in a child process. */
+    fflush(stdout);
+    pid_t pid = fork();
+
+    if (pid == 0) {
+        if (!freopen("/dev/null", "w", stderr)) {
+            _exit(2);
+        }
+        map_free(map_new("fixtures/invalid_cell.map"));
+        _exit(EXIT_SUCCESS);
+    }
+
+    int status = 0;
+    waitpid(pid, &status, 0);
+
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_FAILURE,
+          "a map file with an invalid cell value is refused");
+}
+
 static void test_find_door_to_level(void) {
     struct map *m = load();
     int x = -1;
@@ -462,6 +533,9 @@ void suite_map(void) {
     test_monster_on_the_bomb_dies();
     test_blast_goes_through_monsters();
     test_blast_goes_through_the_player();
+    test_cell_value_validation();
+    test_game_maps_are_valid();
+    test_map_with_invalid_cell_is_refused();
     test_find_door_to_level();
     test_free_cells();
 }

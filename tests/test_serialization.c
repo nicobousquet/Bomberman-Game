@@ -190,6 +190,7 @@ static void test_monster_node_roundtrip(void) {
 #define MONSTER_STRATEGY_OFFSET 20
 #define MAP_WIDTH_OFFSET 0
 #define MAP_HEIGHT_OFFSET 4
+#define MAP_FIRST_CELL_OFFSET 8
 
 static void test_truncated_records_are_rejected(void) {
     FILE *f = tmpfile();
@@ -279,6 +280,12 @@ static void test_out_of_range_values_are_rejected(void) {
     CHECK_INT_EQ(accepts_map(f), 0, "huge map height is rejected");
     patch_int(f, MAP_HEIGHT_OFFSET, 7);
     CHECK_INT_EQ(accepts_map(f), 1, "restored map is accepted again");
+
+    unsigned char bad_cell = CELL_BONUS | RANDOM; /* no sprite, no effect */
+    fseek(f, MAP_FIRST_CELL_OFFSET, SEEK_SET);
+    fwrite(&bad_cell, 1, 1, f);
+    rewind(f);
+    CHECK_INT_EQ(accepts_map(f), 0, "a meaningless cell value is rejected");
     fclose(f);
 }
 

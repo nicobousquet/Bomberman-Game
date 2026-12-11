@@ -64,6 +64,12 @@ struct map *map_new(char *filename) {
             fprintf(stderr, "Error reading map grid in %s (cell %d)\n", filename, i);
             exit(EXIT_FAILURE);
         }
+
+        if (!map_is_cell_value_valid(map->grid[i])) {
+            fprintf(stderr, "Invalid cell value %d (0x%02x) in %s at (%d,%d)\n",
+                    map->grid[i], map->grid[i], filename, i % map->width, i / map->width);
+            exit(EXIT_FAILURE);
+        }
     }
 
     fclose(fp);
@@ -162,7 +168,17 @@ static int read_grid(struct map *map, FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    return read_value(file, map->grid, map->width * map->height);
+    if (!read_value(file, map->grid, map->width * map->height)) {
+        return 0;
+    }
+
+    for (int i = 0; i < map->width * map->height; i++) {
+        if (!map_is_cell_value_valid(map->grid[i])) {
+            return 0;
+        }
+    }
+
+    return 1;
 }
 
 // Reads a count of items (bombs or monsters): at most one per cell.
@@ -806,6 +822,48 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
     player_move(player, direction);
 
     return 1;
+}
+
+// A box holds nothing, a bonus, a random bonus or a monster. Bit 0 only means
+// something for the last two (random pick, or the monster's strategy).
+static int is_box_content_valid(unsigned char subtype) {
+    if ((subtype & 0x0e) == RANDOM || (subtype & 0x0e) == BONUS_MONSTER) {
+        return 1;
+    }
+
+    return subtype == 0 || (subtype % 2 == 0 && subtype >= BONUS_BOMB_RANGE_DEC && subtype <= BONUS_LIFE);
+}
+
+int map_is_cell_value_valid(unsigned char value) {
+    unsigned char subtype = value & 0x0f;
+
+    switch (value & 0xf0) {
+        case CELL_EMPTY:
+        case CELL_KEY:
+            return subtype == 0;
+
+        case CELL_SCENERY:
+            return subtype == SCENERY_STONE || subtype == SCENERY_TREE || subtype == SCENERY_PRINCESS;
+
+        case CELL_BOX:
+            return is_box_content_valid(subtype);
+
+        case CELL_DOOR:
+            return 1; // every level number and state can be encoded
+
+        case CELL_BONUS:
+            // Only bonuses that can be picked up (random and monster are box contents).
+            return subtype % 2 == 0 && subtype >= BONUS_BOMB_RANGE_DEC && subtype <= BONUS_LIFE;
+
+        case CELL_MONSTER:
+            return subtype <= GUARD_STRATEGY;
+
+        case CELL_BOMB:
+            return subtype <= TTL4;
+
+        default:
+            return 0;
+    }
 }
 
 void map_delay_timers(struct map *map, int delay) {

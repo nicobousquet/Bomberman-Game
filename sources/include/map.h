@@ -162,6 +162,14 @@ out the time the game spent in pause).
 void map_delay_timers(struct map *map, int delay);
 
 /**
+@brief Tell whether a byte is a meaningful cell value: a known cell type with
+a subtype the game can display and handle (see cell_types.h).
+@param value The cell value.
+@return 1 if the value is valid, 0 otherwise.
+*/
+int map_is_cell_value_valid(unsigned char value);
+
+/**
 @brief Find a door leading to the given level.
 @param map A pointer to the map.
 @param level The level the door must lead to.
