@@ -285,6 +285,69 @@ static void test_bomb_on_other_level_spares_player_but_still_works(void) {
     map_free(m);
 }
 
+/* Ticks one given bomb (only its timer is forced) until it reaches `state`. */
+static void advance_bomb_to(struct map *m, struct player *p, struct bomb_node *b, enum bomb_state state) {
+    for (int i = 0; i < 8 && bomb_node_get_state(b) != state; i++) {
+        timer_set_start_time(bomb_node_get_timer(b), -100000);
+        map_update_bombs(m, p, 1);
+    }
+}
+
+/* Ticks one given bomb until it has gone (explosion finished, node freed). */
+static void finish_bomb(struct map *m, struct player *p, struct bomb_node *b) {
+    timer_set_start_time(bomb_node_get_timer(b), -100000);
+    map_update_bombs(m, p, 1);
+}
+
+static void test_ending_explosion_keeps_overlapping_one(void) {
+    /* A at (1,3) and B at (5,3), range 2: both rays cover (3,3). */
+    struct map *m = load();
+    struct player *p = player_new(6, 6, 3);
+    struct bomb_node *a = bomb_node_new(1, 3, 2);
+    struct bomb_node *b = bomb_node_new(5, 3, 2);
+
+    map_add_bomb_node(m, a);
+    advance_bomb_to(m, p, a, EXPLODING);
+    map_add_bomb_node(m, b);
+    advance_bomb_to(m, p, b, EXPLODING);
+
+    finish_bomb(m, p, a);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 2, 3), CELL_EMPTY, "A's own ray is cleared");
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_BOMB | EXPLODING,
+                 "cell still covered by B keeps exploding");
+    CHECK_INT_EQ(map_get_cell_value(m, 4, 3), CELL_BOMB | EXPLODING, "B's ray is untouched");
+
+    finish_bomb(m, p, b);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 3, 3), CELL_EMPTY, "overlap cleared once B ends");
+    CHECK_INT_EQ(map_get_cell_value(m, 5, 3), CELL_EMPTY, "B's center cleared");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_ending_explosion_keeps_bomb_dropped_in_it(void) {
+    /* A bomb lit on a cell of a running explosion must survive its cleanup. */
+    struct map *m = load();
+    struct player *p = player_new(6, 6, 3);
+    struct bomb_node *a = bomb_node_new(1, 3, 2);
+    struct bomb_node *b = bomb_node_new(2, 3, 1);
+
+    map_add_bomb_node(m, a);
+    advance_bomb_to(m, p, a, EXPLODING);
+    map_add_bomb_node(m, b);
+    advance_bomb_to(m, p, b, TTL4);
+
+    finish_bomb(m, p, a);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 2, 3), CELL_BOMB | TTL4,
+                 "the newly lit bomb is still on the map");
+
+    player_free(p);
+    map_free(m);
+}
+
 static void test_find_door_to_level(void) {
     struct map *m = load();
     int x = -1;
@@ -346,6 +409,8 @@ void suite_map(void) {
     test_map_bomb_is_not_refunded();
     test_bomb_hurts_player_standing_on_it();
     test_bomb_on_other_level_spares_player_but_still_works();
+    test_ending_explosion_keeps_overlapping_one();
+    test_ending_explosion_keeps_bomb_dropped_in_it();
     test_find_door_to_level();
     test_free_cells();
 }

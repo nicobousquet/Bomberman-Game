@@ -507,12 +507,59 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
     bomb_node_set_direction_range(current_bomb, dir, bomb_range);
 }
 
+// Does the (exploding) bomb's blast cover the cell: its center or one of its rays?
+static int is_cell_in_blast(struct bomb_node *bomb, int x, int y) {
+    int bomb_x = bomb_node_get_x(bomb);
+    int bomb_y = bomb_node_get_y(bomb);
+
+    if (x == bomb_x && y == bomb_y) {
+        return 1;
+    }
+
+    enum direction directions[NUM_DIRECTIONS] = {NORTH, SOUTH, EAST, WEST};
+
+    for (int d = 0; d < NUM_DIRECTIONS; d++) {
+        for (int i = 1; i <= bomb_node_get_direction_range(bomb, directions[d]); i++) {
+            if (direction_get_x(directions[d], bomb_x, i) == x && direction_get_y(directions[d], bomb_y, i) == y) {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+static int is_cell_in_other_blast(struct map *map, struct bomb_node *ending_bomb, int x, int y) {
+    for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
+        if (current != ending_bomb && bomb_node_get_state(current) == EXPLODING && is_cell_in_blast(current, x, y)) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+// Clears a cell of the ending bomb's blast, unless it no longer shows that
+// explosion (e.g. a bomb was lit there since) or another explosion still
+// covers it.
+static void clear_explosion_cell(struct map *map, struct bomb_node *ending_bomb, int x, int y) {
+    if (map_get_cell_value(map, x, y) != (CELL_BOMB | EXPLODING)) {
+        return;
+    }
+
+    if (is_cell_in_other_blast(map, ending_bomb, x, y)) {
+        return;
+    }
+
+    map_set_cell_value(map, x, y, CELL_EMPTY);
+}
+
 static void clean_explosion_cells(struct map *map, struct bomb_node *bomb, enum direction direction) {
     assert(map);
     assert(bomb);
 
     for (int i = 1; i <= bomb_node_get_direction_range(bomb, direction); i++) {
-        map_set_cell_value(map, direction_get_x(direction, bomb_node_get_x(bomb), i), direction_get_y(direction, bomb_node_get_y(bomb), i), CELL_EMPTY);
+        clear_explosion_cell(map, bomb, direction_get_x(direction, bomb_node_get_x(bomb), i), direction_get_y(direction, bomb_node_get_y(bomb), i));
     }
 }
 
@@ -570,7 +617,7 @@ void map_update_bombs(struct map *map, struct player *player, int is_player_on_m
                 break;
 
             default:
-                map_set_cell_value(map, bomb_node_get_x(current), bomb_node_get_y(current), CELL_EMPTY);
+                clear_explosion_cell(map, current, bomb_node_get_x(current), bomb_node_get_y(current));
 
                 clean_explosion_cells(map, current, NORTH);
                 clean_explosion_cells(map, current, SOUTH);
