@@ -808,6 +808,18 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
     return 1;
 }
 
+void map_delay_timers(struct map *map, int delay) {
+    assert(map);
+
+    for (struct bomb_node *bomb = map->bomb_head; bomb != NULL; bomb = bomb_node_get_next(bomb)) {
+        timer_delay(bomb_node_get_timer(bomb), delay);
+    }
+
+    for (struct monster_node *monster = map->monster_head; monster != NULL; monster = monster_node_get_next(monster)) {
+        timer_delay(monster_node_get_timer(monster), delay);
+    }
+}
+
 int map_find_door_to_level(struct map *map, int level, int *x, int *y) {
     assert(map);
     assert(x);

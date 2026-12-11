@@ -71,6 +71,11 @@ void timer_start(struct timer *timer, int duration) {
     timer->remaining = timer->duration;
 }
 
+void timer_delay(struct timer *timer, int delay) {
+    assert(timer);
+    timer->start_time += delay;
+}
+
 void timer_update(struct timer *timer) {
     assert(timer);
 

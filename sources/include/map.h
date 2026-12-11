@@ -154,6 +154,14 @@ explosions hurt them (and be heard).
 void map_update_bombs(struct map *map, struct player *player, int is_player_on_map);
 
 /**
+@brief Delay the timers of every bomb and monster of the map (used to leave
+out the time the game spent in pause).
+@param map A pointer to the map.
+@param delay The delay in milliseconds.
+*/
+void map_delay_timers(struct map *map, int delay);
+
+/**
 @brief Find a door leading to the given level.
 @param map A pointer to the map.
 @param level The level the door must lead to.

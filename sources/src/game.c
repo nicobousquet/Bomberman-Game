@@ -29,6 +29,7 @@ struct game {
     int current_level; /**< Current level */
     struct player *player; /**< Player of the game */
     int is_paused; /**< Is the game paused ? */
+    Uint32 pause_start; /**< When the current pause began (SDL ticks); not saved */
 };
 
 struct game *game_new(void) {
@@ -210,6 +211,9 @@ struct game *game_read(FILE *file) {
         return NULL;
     }
 
+    // timer_read rebased every timer on the current time: a game saved in
+    // pause is resumed as if its pause had just begun.
+    game->pause_start = SDL_GetTicks();
     game->sprites = sprites_new();
     game->window = window_create(SIZE_BLOC * map_get_width(game_get_current_map(game)), SIZE_BLOC * map_get_height(game_get_current_map(game)) + BANNER_HEIGHT + LINE_HEIGHT);
 
@@ -344,6 +348,27 @@ static void change_current_level(struct game *game, int level) {
 // Writes the save to a temporary file then renames it over BACKUP_FILE, so a
 // failure never damages an existing save. Returns 1 on success; on failure the
 // error is reported and the game can go on.
+// Pauses or resumes the game. Timers run on the wall clock, so on resume
+// they are all delayed by the time spent in pause: bombs (on every level),
+// monsters and the player's invincibility pick up where they stopped.
+static void toggle_pause(struct game *game) {
+    if (!game->is_paused) {
+        game->is_paused = 1;
+        game->pause_start = SDL_GetTicks();
+        return;
+    }
+
+    int pause_duration = (int) (SDL_GetTicks() - game->pause_start);
+
+    for (int i = 0; i < game->num_levels; i++) {
+        map_delay_timers(game->list_maps[i], pause_duration);
+    }
+
+    timer_delay(player_get_timer_invincibility(game->player), pause_duration);
+
+    game->is_paused = 0;
+}
+
 static int save_game(struct game *game) {
     assert(game);
 
@@ -407,7 +432,7 @@ static enum game_status input_keyboard(struct game *game) {
                             break;
 
                         case SDLK_p:
-                            game->is_paused = !game->is_paused;
+                            toggle_pause(game);
                             break;
 
                         default:
@@ -474,7 +499,7 @@ static enum game_status input_keyboard(struct game *game) {
                             break;
 
                         case SDLK_p:
-                            game->is_paused = !game->is_paused;
+                            toggle_pause(game);
                             break;
 
                             // if pressing enter while looking toward the door

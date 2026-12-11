@@ -147,6 +147,34 @@ static void test_bomb_on_left_level_still_explodes(void) {
     game_free(game);
 }
 
+/* ---- pause ---- */
+
+#define PAUSE_TEST_DELAY_MS 500 /* longer than a fuse step (400 ms) */
+
+static void test_pause_freezes_bombs(void) {
+    struct game *game = game_new();
+    struct player *player = game_get_player(game);
+    struct map *map = game_get_current_map(game);
+    int x = player_get_x(player);
+    int y = player_get_y(player);
+
+    drain_events();
+    push_key(SDLK_SPACE);
+    game_update(game); /* bomb dropped and lit: first fuse step */
+    CHECK_INT_EQ(map_get_cell_value(map, x, y), CELL_BOMB | TTL4, "the bomb is lit");
+
+    push_key(SDLK_p);
+    game_update(game); /* pause */
+    SDL_Delay(PAUSE_TEST_DELAY_MS);
+    push_key(SDLK_p);
+    game_update(game); /* resume, then bombs are updated */
+
+    CHECK_INT_EQ(map_get_cell_value(map, x, y), CELL_BOMB | TTL4,
+                 "the time spent in pause does not burn the fuse");
+
+    game_free(game);
+}
+
 /* ---- saving and loading ---- */
 
 /* Offsets in a save file: "BMBR", version, then the game fields (ints). */
@@ -374,6 +402,7 @@ void suite_game(void) {
         test_arrival_on_the_door_back();
         test_arrival_never_inside_an_obstacle();
         test_bomb_on_left_level_still_explodes();
+        test_pause_freezes_bombs();
         test_save_roundtrip();
         test_damaged_saves_are_rejected();
 

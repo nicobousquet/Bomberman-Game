@@ -70,4 +70,12 @@ int timer_is_over(struct timer *timer);
  */
 void timer_start(struct timer *timer, int duration);
 
+/**
+ * @brief Delay a timer, as if it had been started `delay` ms later (used to
+ * leave out the time the game spent in pause).
+ * @param timer The timer.
+ * @param delay The delay in milliseconds.
+ */
+void timer_delay(struct timer *timer, int delay);
+
 #endif //TIMER_H
