@@ -12,6 +12,7 @@ void suite_monster_node(void);
 void suite_serialization(void);
 void suite_map(void);
 void suite_bfs(void);
+void suite_game(void);
 
 int main(void) {
     /* The timer subsystem is enough for the logic under test: no window or
@@ -29,6 +30,7 @@ int main(void) {
     RUN_SUITE(suite_serialization);
     RUN_SUITE(suite_map);
     RUN_SUITE(suite_bfs);
+    RUN_SUITE(suite_game); /* last: changes cwd and opens a (dummy) window */
 
     SDL_Quit();
 

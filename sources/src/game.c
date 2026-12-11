@@ -263,11 +263,13 @@ static enum game_status input_keyboard(struct game *game) {
     assert(game);
 
     SDL_Event event = {0};
-    int has_moved = 0;
     struct player *player = game_get_player(game);
-    struct map *map = game_get_current_map(game);
 
     while (SDL_PollEvent(&event)) {
+
+        // Re-read for every event: a door may have changed the level.
+        struct map *map = game_get_current_map(game);
+        int has_moved = 0;
 
         if (game->is_paused) {
 
@@ -416,10 +418,6 @@ static enum game_status input_keyboard(struct game *game) {
 enum game_status game_update(struct game *game) {
     assert(game);
 
-    struct map *map = game_get_current_map(game);
-
-    assert(map);
-
     struct player *player = game_get_player(game);
 
     assert(player);
@@ -429,6 +427,11 @@ enum game_status game_update(struct game *game) {
     if (status != GAME_RUNNING) {
         return status;
     }
+
+    // Fetched after the input: the player may just have gone through a door.
+    struct map *map = game_get_current_map(game);
+
+    assert(map);
 
     if (!game->is_paused) {
         map_update_bombs(map, player);

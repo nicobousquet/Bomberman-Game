@@ -51,6 +51,13 @@ struct map *game_get_current_map(struct game *game);
 void game_set_current_level(struct game *game, int level);
 
 /**
+ * @brief Get the current level of the game.
+ * @param game A pointer to the game.
+ * @return The index of the current level.
+ */
+int game_get_current_level(struct game *game);
+
+/**
  * @brief Display the game on the screen.
  * @param game A pointer to the game.
  */

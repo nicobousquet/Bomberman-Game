@@ -57,6 +57,28 @@ void bomb_node_set_next(struct bomb_node *bomb_node, struct bomb_node *next);
 int bomb_node_get_direction_range(struct bomb_node *bomb_node, enum direction direction);
 
 /**
+ * @brief Get the explosion range fixed when the bomb was created.
+ * @param bomb_node The bomb node.
+ * @return The range (number of cells reached in each direction).
+ */
+int bomb_node_get_range(struct bomb_node *bomb_node);
+
+/**
+ * @brief Tell whether the bomb was dropped by the player (and so must go back
+ * to the player's inventory once it has exploded).
+ * @param bomb_node The bomb node.
+ * @return 1 if the bomb belongs to the player, 0 otherwise.
+ */
+int bomb_node_is_player_owned(struct bomb_node *bomb_node);
+
+/**
+ * @brief Mark the bomb as dropped (or not) by the player.
+ * @param bomb_node The bomb node.
+ * @param is_player_owned 1 if the bomb belongs to the player, 0 otherwise.
+ */
+void bomb_node_set_player_owned(struct bomb_node *bomb_node, int is_player_owned);
+
+/**
  * @brief Set the range of a bomb node in a direction.
  * @param bomb_node A pointer to the bomb node.
  * @param direction The direction to set the range from.

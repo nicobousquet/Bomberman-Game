@@ -360,7 +360,10 @@ void map_set_bomb(struct map *map, struct player *player) {
     }
 
     if (player_get_num_bomb(player) > 0) {
-        map_add_bomb_node(map, bomb_node_new(player_get_x(player), player_get_y(player), player_get_range_bombs(player)));
+        // The range is captured now: later range bonuses must not affect this bomb.
+        struct bomb_node *bomb = bomb_node_new(player_get_x(player), player_get_y(player), player_get_range_bombs(player));
+        bomb_node_set_player_owned(bomb, 1);
+        map_add_bomb_node(map, bomb);
         player_dec_num_bomb(player);
         sound_play(SOUND_BOMB);
     }
@@ -433,7 +436,9 @@ static void propagate_bomb_explosion(struct map *map, struct player *player, str
     assert(player);
     assert(current_bomb);
 
-    for (int range = 1; range <= player_get_range_bombs(player); range++) {
+    int bomb_range = bomb_node_get_range(current_bomb);
+
+    for (int range = 1; range <= bomb_range; range++) {
 
         int x = direction_get_x(dir, bomb_node_get_x(current_bomb), range);
         int y = direction_get_y(dir, bomb_node_get_y(current_bomb), range);
@@ -496,7 +501,7 @@ static void propagate_bomb_explosion(struct map *map, struct player *player, str
         map_set_cell_value(map, x, y, CELL_BOMB | EXPLODING);
     }
 
-    bomb_node_set_direction_range(current_bomb, dir, player_get_range_bombs(player));
+    bomb_node_set_direction_range(current_bomb, dir, bomb_range);
 }
 
 static void clean_explosion_cells(struct map *map, struct bomb_node *bomb, enum direction direction) {
@@ -564,6 +569,11 @@ void map_update_bombs(struct map *map, struct player *player) {
                 clean_explosion_cells(map, current, SOUTH);
                 clean_explosion_cells(map, current, EAST);
                 clean_explosion_cells(map, current, WEST);
+
+                // Once exploded, a bomb dropped by the player goes back to the inventory.
+                if (bomb_node_is_player_owned(current)) {
+                    player_inc_num_bomb(player);
+                }
 
                 struct bomb_node *next = bomb_node_get_next(current);
                 map_remove_bomb_node(map, current);

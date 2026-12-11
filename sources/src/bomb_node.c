@@ -12,6 +12,8 @@ struct bomb_node {
     int y; /**< Y-coordinate of the bomb node */
     enum bomb_state state; /**< State of the bomb node (INIT, TTL4, TTL3, TTL2, TTL1, EXPLODING, DONE) */
     struct timer *timer; /**< Timer of the bomb node */
+    int range; /**< Explosion range, fixed when the bomb is lit */
+    int is_player_owned; /**< 1 if dropped by the player (refunded on explosion) */
     int north_range; /**< Range of explosion in the north direction */
     int south_range; /**< Range of explosion in the south direction */
     int east_range; /**< Range of explosion in the east direction */
@@ -35,6 +37,8 @@ struct bomb_node *bomb_node_new(int x, int y, int range) {
     bomb_node->y = y;
     bomb_node->state = INIT;
     bomb_node->timer = timer_new();
+    bomb_node->range = range;
+    bomb_node->is_player_owned = 0;
     bomb_node->north_range = 0;
     bomb_node->south_range = 0;
     bomb_node->east_range = 0;
@@ -59,6 +63,8 @@ void bomb_node_write(struct bomb_node *bomb_node, FILE *file) {
     fwrite(&bomb_node->x, sizeof(bomb_node->x), 1, file);
     fwrite(&bomb_node->y, sizeof(bomb_node->y), 1, file);
     fwrite(&bomb_node->state, sizeof(bomb_node->state), 1, file);
+    fwrite(&bomb_node->range, sizeof(bomb_node->range), 1, file);
+    fwrite(&bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned), 1, file);
     fwrite(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
     fwrite(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
     fwrite(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
@@ -81,6 +87,8 @@ struct bomb_node *bomb_node_read(FILE *file) {
     fread(&bomb_node->x, sizeof(bomb_node->x), 1, file);
     fread(&bomb_node->y, sizeof(bomb_node->y), 1, file);
     fread(&bomb_node->state, sizeof(bomb_node->state), 1, file);
+    fread(&bomb_node->range, sizeof(bomb_node->range), 1, file);
+    fread(&bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned), 1, file);
     fread(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
     fread(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
     fread(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
@@ -144,6 +152,21 @@ void bomb_node_set_direction_range(struct bomb_node *bomb_node, enum direction d
             break;
 
     }
+}
+
+int bomb_node_get_range(struct bomb_node *bomb_node) {
+    assert(bomb_node);
+    return bomb_node->range;
+}
+
+int bomb_node_is_player_owned(struct bomb_node *bomb_node) {
+    assert(bomb_node);
+    return bomb_node->is_player_owned;
+}
+
+void bomb_node_set_player_owned(struct bomb_node *bomb_node, int is_player_owned) {
+    assert(bomb_node);
+    bomb_node->is_player_owned = is_player_owned ? 1 : 0;
 }
 
 int bomb_node_get_x(struct bomb_node *bomb_node) {

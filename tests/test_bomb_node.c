@@ -10,6 +10,11 @@ void suite_bomb_node(void) {
     CHECK_INT_EQ(bomb_node_get_y(b), 6, "initial y");
     CHECK_INT_EQ(bomb_node_get_state(b), INIT, "initial state is INIT");
     CHECK(bomb_node_get_next(b) == NULL, "no next node initially");
+    CHECK_INT_EQ(bomb_node_get_range(b), 3, "range given at creation is kept");
+    CHECK_INT_EQ(bomb_node_is_player_owned(b), 0, "not a player bomb by default");
+
+    bomb_node_set_player_owned(b, 1);
+    CHECK_INT_EQ(bomb_node_is_player_owned(b), 1, "player ownership setter");
 
     /* Per-direction explosion ranges are independent. */
     bomb_node_set_direction_range(b, NORTH, 2);

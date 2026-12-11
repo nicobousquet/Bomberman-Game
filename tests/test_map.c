@@ -182,6 +182,71 @@ static void test_destroyed_box_with_bonus_drops_it(void) {
     map_free(m);
 }
 
+static void test_bomb_keeps_range_from_placement(void) {
+    /* Range bonus picked up after placement must not grow the lit bomb. */
+    struct map *m = load();
+    struct player *p = player_new(1, 3, 3); /* range 1 */
+
+    map_set_cell_value(m, 4, 3, CELL_BOX); /* 3 cells east: out of range 1 */
+    map_set_bomb(m, p);
+    player_inc_range_bombs(p);
+    player_inc_range_bombs(p); /* range 3 now, after the bomb was lit */
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 4, 3), CELL_BOX,
+                 "a range-1 bomb does not reach a box 3 cells away");
+
+    player_free(p);
+    map_free(m);
+
+    /* Conversely, a range malus after placement must not shrink it. */
+    m = load();
+    p = player_new(1, 3, 3);
+    player_inc_range_bombs(p);
+    player_inc_range_bombs(p); /* range 3 at placement */
+
+    map_set_cell_value(m, 4, 3, CELL_BOX);
+    map_set_bomb(m, p);
+    player_dec_range_bombs(p);
+    player_dec_range_bombs(p); /* back to 1 */
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(map_get_cell_value(m, 4, 3), CELL_EMPTY,
+                 "a range-3 bomb still destroys a box 3 cells away");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_exploded_bomb_returns_to_inventory(void) {
+    struct map *m = load();
+    struct player *p = player_new(2, 2, 3);
+
+    map_set_bomb(m, p);
+    CHECK_INT_EQ(player_get_num_bomb(p), 2, "placing a bomb uses one");
+
+    drive_explosion(m, p);
+    CHECK(map_get_bomb_head(m) == NULL, "bomb is gone after its explosion");
+    CHECK_INT_EQ(player_get_num_bomb(p), 3, "exploded bomb is given back");
+
+    player_free(p);
+    map_free(m);
+}
+
+static void test_map_bomb_is_not_refunded(void) {
+    /* A bomb that came with the map (not placed by the player) gives nothing. */
+    struct map *m = load();
+    struct player *p = player_new(5, 5, 3);
+
+    map_add_bomb_node(m, bomb_node_new(1, 1, 1));
+    drive_explosion(m, p);
+
+    CHECK_INT_EQ(player_get_num_bomb(p), 3, "map bomb does not refill inventory");
+
+    player_free(p);
+    map_free(m);
+}
+
 void suite_map(void) {
     test_dimensions_and_bounds();
     test_cell_get_set();
@@ -193,4 +258,7 @@ void suite_map(void) {
     test_set_bomb();
     test_destroyed_box_without_bonus_becomes_empty();
     test_destroyed_box_with_bonus_drops_it();
+    test_bomb_keeps_range_from_placement();
+    test_exploded_bomb_returns_to_inventory();
+    test_map_bomb_is_not_refunded();
 }

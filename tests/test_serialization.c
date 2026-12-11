@@ -57,6 +57,7 @@ static void test_bomb_node_roundtrip(void) {
     struct bomb_node *b = bomb_node_new(4, 6, 3);
     bomb_node_set_state(b, TTL2);
     bomb_node_set_direction_range(b, EAST, 5);
+    bomb_node_set_player_owned(b, 1);
 
     FILE *f = tmpfile();
     CHECK(f != NULL, "tmpfile created for bomb_node");
@@ -69,6 +70,8 @@ static void test_bomb_node_roundtrip(void) {
     CHECK_INT_EQ(bomb_node_get_y(b2), 6, "bomb y survives");
     CHECK_INT_EQ(bomb_node_get_state(b2), TTL2, "bomb state survives");
     CHECK_INT_EQ(bomb_node_get_direction_range(b2, EAST), 5, "bomb east range survives");
+    CHECK_INT_EQ(bomb_node_get_range(b2), 3, "bomb placement range survives");
+    CHECK_INT_EQ(bomb_node_is_player_owned(b2), 1, "bomb ownership survives");
     CHECK(bomb_node_get_next(b2) == NULL, "read bomb has null next");
 
     bomb_node_free(b);
