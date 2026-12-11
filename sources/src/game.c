@@ -3,7 +3,7 @@
 #include "../include/events.h"
 #include "../include/constant.h"
 #include "../include/misc.h"
-#include <SDL/SDL.h>
+#include "../include/timer.h"
 #include <assert.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -27,7 +27,7 @@ struct game {
     int current_level; /**< Current level */
     struct player *player; /**< Player of the game */
     int is_paused; /**< Is the game paused ? */
-    Uint32 pause_start; /**< When the current pause began (SDL ticks); not saved */
+    struct timer *pause_timer; /**< Started when the current pause began; not saved */
 };
 
 struct game *game_new(void) {
@@ -62,6 +62,7 @@ struct game *game_new(void) {
 
     game->player = player_new(x_player, y_player, NUM_BOMBS_MAX);
     game->is_paused = 0;
+    game->pause_timer = timer_new();
     game->list_maps = xmalloc(game->num_levels * sizeof(struct map *));
 
     char map_filename[100];
@@ -92,6 +93,7 @@ void game_free(struct game *game) {
     }
 
     free(game->list_maps);
+    timer_free(game->pause_timer);
     free(game);
 }
 
@@ -184,7 +186,8 @@ struct game *game_read(FILE *file) {
 
     // timer_read rebased every timer on the current time: a game saved in
     // pause is resumed as if its pause had just begun.
-    game->pause_start = SDL_GetTicks();
+    game->pause_timer = timer_new();
+    timer_start(game->pause_timer, 0);
 
     return game;
 }
@@ -259,11 +262,11 @@ static void change_current_level(struct game *game, int level) {
 static void toggle_pause(struct game *game) {
     if (!game->is_paused) {
         game->is_paused = 1;
-        game->pause_start = SDL_GetTicks();
+        timer_start(game->pause_timer, 0);
         return;
     }
 
-    int pause_duration = (int) (SDL_GetTicks() - game->pause_start);
+    int pause_duration = timer_get_elapsed(game->pause_timer);
 
     for (int i = 0; i < game->num_levels; i++) {
         map_delay_timers(game->list_maps[i], pause_duration);

@@ -21,5 +21,14 @@ void suite_timer(void) {
     timer_update(t);
     CHECK_INT_EQ(timer_is_over(t), 1, "timer is over once elapsed exceeds duration");
 
+    /* The elapsed time is measured from the start, whatever the duration. */
+    timer_start(t, 0);
+    CHECK(timer_get_elapsed(t) >= 0 && timer_get_elapsed(t) < 100, "a timer just started has barely elapsed");
+    timer_set_start_time(t, -100000);
+    CHECK(timer_get_elapsed(t) >= 100000, "elapsed time counts from the start time");
+    timer_delay(t, 50000);
+    CHECK(timer_get_elapsed(t) >= 50000 && timer_get_elapsed(t) < 100000,
+          "delaying a timer removes the delay from its elapsed time");
+
     timer_free(t);
 }

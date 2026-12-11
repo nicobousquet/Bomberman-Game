@@ -44,6 +44,14 @@ int timer_get_duration(struct timer *timer);
 int timer_get_remaining(struct timer *timer);
 
 /**
+ * @brief Get the time elapsed since the timer was started (pushed back by
+ * timer_delay), whether it is over or not.
+ * @param timer The timer.
+ * @return The elapsed time in milliseconds.
+ */
+int timer_get_elapsed(struct timer *timer);
+
+/**
  * @brief Set the start time of the timer.
  * @param timer The timer to set the start time for.
  * @param start_time The start time in milliseconds.

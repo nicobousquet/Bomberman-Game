@@ -80,6 +80,11 @@ int timer_get_remaining(struct timer *timer) {
     return timer->remaining;
 }
 
+int timer_get_elapsed(struct timer *timer) {
+    assert(timer);
+    return (int) (SDL_GetTicks() - timer->start_time);
+}
+
 int timer_get_duration(struct timer *timer) {
     assert(timer);
     return timer->duration;
