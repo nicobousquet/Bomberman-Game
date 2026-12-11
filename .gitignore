@@ -7,8 +7,10 @@ sources/bin/
 # IDE
 .idea/
 
-# Game save
-backup/*.bin
+# Game save (data.bin, plus data.bin.tmp while saving and data.bin.corrupt
+# for an unreadable save); keep the folder itself through .gitkeep.
+/sources/backup/*
+!/sources/backup/.gitkeep
 
 # Test artifacts
 tests/test_runner
