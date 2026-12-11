@@ -36,10 +36,11 @@ endif
 $(BINDIR)/$(EXEC) : $(OBJ)
 	$(CC) -o $@ $(OBJ) $(LDFLAGS)
 
-$(OBJDIR)/%.o : $(SRCDIR)/%.c $(OBJDIR)/%.d
-	$(CC) -c $(CFLAGS) -o $@ $< 
+# -MMD writes $(OBJDIR)/%.d (the headers each object includes) while compiling;
+# -MP adds empty targets for them so a deleted header does not break the build.
+DEPFLAGS = -MMD -MP
 
-$(OBJDIR)/%.d : $(SRCDIR)/%.c 
-	$(CC) -MM $(DEPFLAGS) $< > $@
+$(OBJDIR)/%.o : $(SRCDIR)/%.c
+	$(CC) -c $(CFLAGS) $(DEPFLAGS) -o $@ $<
 
--include $(SRC:%.c=%.d)
+-include $(OBJ:.o=.d)
