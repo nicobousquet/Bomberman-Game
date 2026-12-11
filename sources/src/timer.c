@@ -1,4 +1,5 @@
 #include "../include/timer.h"
+#include "../include/misc.h"
 #include <SDL/SDL.h>
 #include <string.h>
 #include <assert.h>
@@ -14,12 +15,7 @@ struct timer {
 };
 
 struct timer *timer_new() {
-    struct timer *timer = malloc(sizeof(struct timer));
-
-    if (!timer) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct timer *timer = xmalloc(sizeof(struct timer));
 
     memset(timer, 0, sizeof(struct timer));
 
@@ -43,12 +39,7 @@ void timer_write(struct timer *timer, FILE *file) {
 struct timer *timer_read(FILE *file) {
     assert(file);
 
-    struct timer *timer = malloc(sizeof(struct timer));
-
-    if (!timer) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct timer *timer = xmalloc(sizeof(struct timer));
 
     if (fread(timer, sizeof(struct timer), 1, file) != 1
         || timer->duration < 0
@@ -102,9 +93,4 @@ void timer_set_start_time(struct timer *timer, long start_time) {
 int timer_is_over(struct timer *timer) {
     assert(timer);
     return timer->is_over;
-}
-
-void timer_set_is_over(struct timer *timer, int is_over) {
-    assert(timer);
-    timer->is_over = is_over;
 }

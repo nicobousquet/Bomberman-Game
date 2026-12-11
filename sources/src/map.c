@@ -27,12 +27,7 @@ struct map {
 struct map *map_new(char *filename) {
     assert(filename);
 
-    struct map *map = malloc(sizeof(struct map));
-
-    if (!map) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct map *map = xmalloc(sizeof(struct map));
 
     memset(map, 0, sizeof(struct map));
 
@@ -52,12 +47,7 @@ struct map *map_new(char *filename) {
         exit(EXIT_FAILURE);
     }
 
-    map->grid = malloc(sizeof(unsigned char) * (map->width * map->height));
-
-    if (!map->grid) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    map->grid = xmalloc(sizeof(unsigned char) * (map->width * map->height));
 
     for (int i = 0; i < map->width * map->height; i++) {
         if (fscanf(fp, "%hhu", &(map->grid[i])) != 1) {
@@ -80,13 +70,13 @@ struct map *map_new(char *filename) {
     for (int i = 0; i < map_get_width(map); i++) {
         for (int j = 0; j < map_get_height(map); j++) {
 
-            if ((map_get_cell_value(map, i, j) & 0xf0) == CELL_BOMB) {
+            if (cell_get_type(map_get_cell_value(map, i, j)) == CELL_BOMB) {
                 map_add_bomb_node(map, bomb_node_new(i, j, 1));
                 map_set_cell_value(map, i, j, CELL_EMPTY);
             }
 
-            if ((map_get_cell_value(map, i, j) & 0xf0) == CELL_MONSTER) {
-                map_add_monster_node(map, monster_node_new(i, j, map_get_cell_value(map, i, j) & 0x03));
+            if (cell_get_type(map_get_cell_value(map, i, j)) == CELL_MONSTER) {
+                map_add_monster_node(map, monster_node_new(i, j, cell_get_monster_strategy(map_get_cell_value(map, i, j))));
                 map_set_cell_value(map, i, j, CELL_EMPTY);
             }
         }
@@ -161,12 +151,7 @@ static int read_grid(struct map *map, FILE *file) {
         return 0;
     }
 
-    map->grid = malloc(sizeof(unsigned char) * map->width * map->height);
-
-    if (!map->grid) {
-        fprintf(stderr, "Malloc failed line %d, file %s\n", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    map->grid = xmalloc(sizeof(unsigned char) * map->width * map->height);
 
     if (!read_value(file, map->grid, map->width * map->height)) {
         return 0;
@@ -239,12 +224,7 @@ static int read_monsters(struct map *map, FILE *file) {
 struct map *map_read(FILE *file) {
     assert(file);
 
-    struct map *map = malloc(sizeof(struct map));
-
-    if (!map) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct map *map = xmalloc(sizeof(struct map));
 
     memset(map, 0, sizeof(struct map));
 
@@ -264,18 +244,6 @@ int map_get_width(struct map *map) {
 int map_get_height(struct map *map) {
     assert(map);
     return map->height;
-}
-
-unsigned char *map_get_grid(struct map *map) {
-    assert(map);
-    return map->grid;
-}
-
-void map_set_grid(struct map *map, unsigned char *grid) {
-    assert(map);
-    assert(grid);
-
-    map->grid = grid;
 }
 
 void map_add_bomb_node(struct map *map, struct bomb_node *to_add) {
@@ -385,9 +353,9 @@ void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites) 
 
             unsigned char type = map_get_cell_value(map, i, j);
 
-            switch ((enum cell_type) (type & 0xf0)) {
+            switch (cell_get_type(type)) {
                 case CELL_SCENERY:
-                    window_display_image(window, sprites_get_scenery(sprites, (enum scenery_type) (type & 0x0f)), x, y);
+                    window_display_image(window, sprites_get_scenery(sprites, (enum scenery_type) cell_get_subtype(type)), x, y);
                     break;
 
                 case CELL_BOX:
@@ -395,7 +363,7 @@ void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites) 
                     break;
 
                 case CELL_BONUS:
-                    window_display_image(window, sprites_get_bonus(sprites, (enum bonus_type) (type & 0x0f)), x, y);
+                    window_display_image(window, sprites_get_bonus(sprites, (enum bonus_type) cell_get_subtype(type)), x, y);
                     break;
 
                 case CELL_KEY:
@@ -403,11 +371,11 @@ void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites) 
                     break;
 
                 case CELL_DOOR:
-                    window_display_image(window, sprites_get_door(sprites, (enum door_status) (type & 0x01)), x, y);
+                    window_display_image(window, sprites_get_door(sprites, door_get_status(type)), x, y);
                     break;
 
                 case CELL_BOMB:
-                    window_display_image(window, sprites_get_bomb(sprites, (type & 0x0f)), x, y);
+                    window_display_image(window, sprites_get_bomb(sprites, cell_get_subtype(type)), x, y);
                     break;
 
                 default:
@@ -425,7 +393,7 @@ void map_set_bomb(struct map *map, struct player *player) {
     assert(map);
     assert(player);
 
-    if ((map_get_cell_value(map, player_get_x(player), player_get_y(player)) & 0xf0) == CELL_DOOR) {
+    if (cell_get_type(map_get_cell_value(map, player_get_x(player), player_get_y(player))) == CELL_DOOR) {
         return;
     }
 
@@ -443,9 +411,9 @@ static void set_bonus(struct map *map, int x, int y) {
     assert(map);
     assert(map_is_inside(map, x, y));
 
-    enum bonus_type bonus_type = map_get_cell_value(map, x, y) & 0x0f;
+    enum bonus_type bonus_type = cell_get_subtype(map_get_cell_value(map, x, y));
 
-    if ((bonus_type & 0x0e) == RANDOM) {
+    if (bonus_get_kind(bonus_type) == RANDOM) {
         enum bonus_type random_bonuses[NUM_BONUS_TYPES] = {
                 BONUS_BOMB_RANGE_DEC, BONUS_BOMB_RANGE_INC,
                 BONUS_BOMB_NB_DEC, BONUS_BOMB_NB_INC,
@@ -454,13 +422,13 @@ static void set_bonus(struct map *map, int x, int y) {
 
         bonus_type = random_bonuses[rand() % NUM_BONUS_TYPES];
 
-        if ((bonus_type & 0x0e) == BONUS_MONSTER) {
+        if (bonus_get_kind(bonus_type) == BONUS_MONSTER) {
             bonus_type = bonus_type | rand() % 2;
         }
     }
 
-    if ((bonus_type & 0x0e) == BONUS_MONSTER) {
-        map_add_monster_node(map, monster_node_new(x, y, bonus_type & 0x01));
+    if (bonus_get_kind(bonus_type) == BONUS_MONSTER) {
+        map_add_monster_node(map, monster_node_new(x, y, bonus_get_variant(bonus_type)));
         map_set_cell_value(map, x, y, CELL_EMPTY);
 
     } else if (bonus_type == 0) {
@@ -532,12 +500,12 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
 
         unsigned char cell_value = map_get_cell_value(map, x, y);
 
-        if (!can_bomb_propagate(cell_value & 0xf0)) {
+        if (!can_bomb_propagate(cell_get_type(cell_value))) {
             bomb_node_set_direction_range(current_bomb, dir, range - 1);
             return;
         }
 
-        if ((cell_value & 0xf0) == CELL_BOX) {
+        if (cell_get_type(cell_value) == CELL_BOX) {
             set_bonus(map, x, y);
             bomb_node_set_direction_range(current_bomb, dir, range - 1);
 
@@ -545,7 +513,7 @@ static void propagate_bomb_explosion(struct map *map, struct player *target, str
 
         }
 
-        if ((cell_value & 0xf0) == CELL_BOMB && cell_value != (CELL_BOMB | EXPLODING)) {
+        if (cell_get_type(cell_value) == CELL_BOMB && cell_value != (CELL_BOMB | EXPLODING)) {
 
             for (struct bomb_node *current = map->bomb_head; current != NULL; current = bomb_node_get_next(current)) {
                 if (current != current_bomb && bomb_node_get_x(current) == x && bomb_node_get_y(current) == y) {
@@ -727,7 +695,7 @@ static int is_box_pushable(struct map *map, int x_dest, int y_dest) {
         return 0;
     }
 
-    if ((map_get_cell_value(map, x_dest, y_dest) & 0xf0) == CELL_EMPTY && !will_box_be_blocked_by_monsters(map->monster_head, x_dest, y_dest)) {
+    if (cell_get_type(map_get_cell_value(map, x_dest, y_dest)) == CELL_EMPTY && !will_box_be_blocked_by_monsters(map->monster_head, x_dest, y_dest)) {
         return 1;
     }
 
@@ -763,10 +731,10 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
 
     unsigned char cell = map_get_cell_value(map, next_x, next_y);
 
-    switch (cell & 0xf0) {
+    switch (cell_get_type(cell)) {
         case CELL_SCENERY:
 
-            if ((cell & 0x0f) == SCENERY_PRINCESS) {
+            if (cell_get_subtype(cell) == SCENERY_PRINCESS) {
                 break;
             }
 
@@ -788,14 +756,14 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
         }
 
         case CELL_BONUS:
-            player_get_bonus(player, cell & 0x0f);
+            player_get_bonus(player, cell_get_subtype(cell));
             map_set_cell_value(map, next_x, next_y, CELL_EMPTY);
             sound_play(SOUND_BONUS);
 
             break;
 
         case CELL_BOMB:
-            if ((cell & 0x0f) == EXPLODING) {
+            if (cell_get_subtype(cell) == EXPLODING) {
                 player_dec_num_lives(player);
             }
 
@@ -809,7 +777,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
             break;
 
         case CELL_DOOR:
-            if ((cell & 0x01) == OPENED) {
+            if (door_get_status(cell) == OPENED) {
                 break;
             }
 
@@ -827,7 +795,7 @@ int map_move_player(struct map *map, struct player *player, enum direction direc
 // A box holds nothing, a bonus, a random bonus or a monster. Bit 0 only means
 // something for the last two (random pick, or the monster's strategy).
 static int is_box_content_valid(unsigned char subtype) {
-    if ((subtype & 0x0e) == RANDOM || (subtype & 0x0e) == BONUS_MONSTER) {
+    if (bonus_get_kind(subtype) == RANDOM || bonus_get_kind(subtype) == BONUS_MONSTER) {
         return 1;
     }
 
@@ -835,9 +803,9 @@ static int is_box_content_valid(unsigned char subtype) {
 }
 
 int map_is_cell_value_valid(unsigned char value) {
-    unsigned char subtype = value & 0x0f;
+    unsigned char subtype = cell_get_subtype(value);
 
-    switch (value & 0xf0) {
+    switch (cell_get_type(value)) {
         case CELL_EMPTY:
         case CELL_KEY:
             return subtype == 0;
@@ -887,7 +855,7 @@ int map_find_door_to_level(struct map *map, int level, int *x, int *y) {
         for (int i = 0; i < map->width; i++) {
             unsigned char cell = map_get_cell_value(map, i, j);
 
-            if ((cell & 0xf0) == CELL_DOOR && (cell & 0x0e) / 2 == level) {
+            if (cell_get_type(cell) == CELL_DOOR && door_get_level(cell) == level) {
                 *x = i;
                 *y = j;
                 return 1;
@@ -905,7 +873,7 @@ int map_is_free_cell(struct map *map, int x, int y) {
         return 0;
     }
 
-    if ((map_get_cell_value(map, x, y) & 0xf0) != CELL_EMPTY) {
+    if (cell_get_type(map_get_cell_value(map, x, y)) != CELL_EMPTY) {
         return 0;
     }
 
@@ -959,7 +927,7 @@ int map_can_monster_move(struct map *map, struct player *player, struct monster_
         return 0;
     }
 
-    switch (map_get_cell_value(map, x, y) & 0xf0) {
+    switch (cell_get_type(map_get_cell_value(map, x, y))) {
 
         case CELL_SCENERY:
         case CELL_BOMB:

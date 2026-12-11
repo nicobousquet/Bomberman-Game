@@ -34,12 +34,7 @@ struct game {
 
 struct game *game_new(void) {
 
-    struct game *game = malloc(sizeof(struct game));
-
-    if (!game) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct game *game = xmalloc(sizeof(struct game));
 
     memset(game, 0, sizeof(struct game));
 
@@ -70,12 +65,7 @@ struct game *game_new(void) {
     game->player = player_new(x_player, y_player, NUM_BOMBS_MAX);
     game->is_paused = 0;
     game->sprites = sprites_new();
-    game->list_maps = malloc(game->num_levels * sizeof(struct map *));
-
-    if (!game->list_maps) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    game->list_maps = xmalloc(game->num_levels * sizeof(struct map *));
 
     char map_filename[100];
 
@@ -159,12 +149,7 @@ static int read_game_state(struct game *game, FILE *file) {
         return 0;
     }
 
-    game->list_maps = calloc(game->num_levels, sizeof(struct map *));
-
-    if (!game->list_maps) {
-        fprintf(stderr, "Malloc failed line %d, file %s\n", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    game->list_maps = xcalloc(game->num_levels, sizeof(struct map *));
 
     for (int i = 0; i < game->num_levels; i++) {
         if ((game->list_maps[i] = map_read(file)) == NULL) {
@@ -197,12 +182,7 @@ static void free_partial_game(struct game *game) {
 struct game *game_read(FILE *file) {
     assert(file);
 
-    struct game *game = malloc(sizeof(struct game));
-
-    if (!game) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct game *game = xmalloc(sizeof(struct game));
 
     memset(game, 0, sizeof(struct game));
 
@@ -511,9 +491,9 @@ static enum game_status input_keyboard(struct game *game) {
                             if (map_is_inside(map, x_next_player, y_next_player)) {
                                 unsigned char type = map_get_cell_value(map, x_next_player, y_next_player);
 
-                                if (((type & 0xf1) == (CELL_DOOR | CLOSED)) && player_get_num_keys(player)) {
+                                if ((cell_get_type(type) == CELL_DOOR && door_get_status(type) == CLOSED) && player_get_num_keys(player)) {
                                     // opening the door
-                                    map_set_cell_value(map, x_next_player, y_next_player, type & 0xfe);
+                                    map_set_cell_value(map, x_next_player, y_next_player, door_open(type));
                                     player_dec_num_keys(player);
                                     sound_play(SOUND_DOOR);
                                 }
@@ -530,8 +510,8 @@ static enum game_status input_keyboard(struct game *game) {
 
                         unsigned char cell = map_get_cell_value(map, player_get_x(player), player_get_y(player));
 
-                        if ((cell & 0xf0) == CELL_DOOR) {
-                            int level = (cell & 0x0e) / 2;
+                        if (cell_get_type(cell) == CELL_DOOR) {
+                            int level = door_get_level(cell);
 
                             if (level >= 0 && level < game->num_levels) {
                                 change_current_level(game, level);

@@ -171,13 +171,6 @@ void player_dec_num_lives(struct player *player);
 struct timer *player_get_timer_invincibility(struct player *player);
 
 /**
- * @brief Set the timer for invincibility of the player.
- * @param player A pointer to the player.
- * @param timer_invincibility A pointer to the timer for invincibility to set.
- */
-void player_set_timer_invincibility(struct player *player, struct timer *timer_invincibility);
-
-/**
  * @brief Get the bonus of the specified type for the player.
  * @param player A pointer to the player.
  * @param bonus_type The type of bonus to get.

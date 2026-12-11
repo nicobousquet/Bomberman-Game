@@ -21,12 +21,7 @@ struct monster_node {
 
 struct monster_node *monster_node_new(int x, int y, enum monster_strategy strategy) {
 
-    struct monster_node *monster_node = malloc(sizeof(struct monster_node));
-
-    if (!monster_node) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct monster_node *monster_node = xmalloc(sizeof(struct monster_node));
 
     memset(monster_node, 0, sizeof(struct monster_node));
 
@@ -67,12 +62,7 @@ void monster_node_write(struct monster_node *monster_node, FILE *file) {
 struct monster_node *monster_node_read(FILE *file) {
     assert(file);
 
-    struct monster_node *monster_node = malloc(sizeof(struct monster_node));
-
-    if (!monster_node) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct monster_node *monster_node = xmalloc(sizeof(struct monster_node));
 
     memset(monster_node, 0, sizeof(struct monster_node));
 
@@ -151,12 +141,6 @@ enum direction monster_node_get_direction(struct monster_node *monster_node) {
 void monster_node_set_direction(struct monster_node *monster_node, enum direction direction) {
     assert(monster_node);
     monster_node->direction = direction;
-}
-
-void monster_node_set_timer(struct monster_node *monster_node, struct timer *timer) {
-    assert(monster_node);
-    assert(timer);
-    monster_node->timer = timer;
 }
 
 struct timer *monster_node_get_timer(struct monster_node *monster_node) {

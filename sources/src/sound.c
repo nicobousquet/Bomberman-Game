@@ -1,4 +1,5 @@
 #include "../include/sound.h"
+#include "../include/misc.h"
 #include <SDL/SDL.h>
 #include <math.h>
 #include <stdlib.h>
@@ -83,7 +84,7 @@ static int ms_to_samples(int ms) {
 static struct clip make_clip(int ms) {
     struct clip c;
     c.length = ms_to_samples(ms);
-    c.data = calloc(c.length, sizeof(Sint16));
+    c.data = xcalloc(c.length, sizeof(Sint16));
     return c;
 }
 
@@ -131,7 +132,7 @@ static struct clip build_notes(const double *freqs, int count, int note_ms, doub
     struct clip c;
 
     c.length = ns * count;
-    c.data = calloc(c.length, sizeof(Sint16));
+    c.data = xcalloc(c.length, sizeof(Sint16));
 
     for (int k = 0; k < count; k++) {
         add_square(c.data, k * ns, ns, freqs[k], vol);

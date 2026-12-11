@@ -24,4 +24,16 @@ SDL_Surface *image_load(const char *filename);
  */
 int read_value(FILE *file, void *value, size_t size);
 
+/**
+ * @brief malloc that never returns NULL: the program stops with a message if
+ * memory runs out.
+ */
+void *xmalloc(size_t size);
+
+/**
+ * @brief calloc that never returns NULL: the program stops with a message if
+ * memory runs out.
+ */
+void *xcalloc(size_t count, size_t size);
+
 #endif /* MISC_H */

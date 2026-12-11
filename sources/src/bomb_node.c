@@ -26,12 +26,7 @@ struct bomb_node {
 struct bomb_node *bomb_node_new(int x, int y, int range) {
     assert(range > 0);
 
-    struct bomb_node *bomb_node = malloc(sizeof(struct bomb_node));
-
-    if (!bomb_node) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct bomb_node *bomb_node = xmalloc(sizeof(struct bomb_node));
 
     memset(bomb_node, 0, sizeof(struct bomb_node));
 
@@ -82,12 +77,7 @@ static int is_direction_range_valid(struct bomb_node *bomb_node, int direction_r
 struct bomb_node *bomb_node_read(FILE *file) {
     assert(file);
 
-    struct bomb_node *bomb_node = malloc(sizeof(struct bomb_node));
-
-    if (!bomb_node) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct bomb_node *bomb_node = xmalloc(sizeof(struct bomb_node));
 
     memset(bomb_node, 0, sizeof(struct bomb_node));
 
@@ -227,11 +217,4 @@ void bomb_node_set_state(struct bomb_node *bomb_node, enum bomb_state state) {
 struct timer *bomb_node_get_timer(struct bomb_node *bomb_node) {
     assert(bomb_node);
     return bomb_node->timer;
-}
-
-void bomb_node_set_timer(struct bomb_node *bomb_node, struct timer *timer) {
-    assert(bomb_node);
-    assert(timer);
-
-    bomb_node->timer = timer;
 }

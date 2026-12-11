@@ -141,11 +141,4 @@ void bomb_node_set_state(struct bomb_node *bomb_node, enum bomb_state state);
  */
 struct timer *bomb_node_get_timer(struct bomb_node *bomb_node);
 
-/**
- * @brief Set the timer for the bomb node.
- * @param bomb_node A pointer to the bomb node.
- * @param timer A pointer to the timer to set.
- */
-void bomb_node_set_timer(struct bomb_node *bomb_node, struct timer *timer);
-
 #endif // SOURCES_BOMB_NODE_H

@@ -109,13 +109,6 @@ void monster_node_set_direction(struct monster_node *monster_node, enum directio
 struct timer *monster_node_get_timer(struct monster_node *monster_node);
 
 /**
- * @brief Set the timer for the monster node.
- * @param monster_node A pointer to the monster node.
- * @param timer A pointer to the timer to set.
- */
-void monster_node_set_timer(struct monster_node *monster_node, struct timer *timer);
-
-/**
  * @brief Display the sprite of the monster node.
  * @param monster_node A pointer to the monster node.
  */

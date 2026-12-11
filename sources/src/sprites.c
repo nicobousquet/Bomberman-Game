@@ -200,12 +200,7 @@ static void sprites_unload(struct sprites *sprites) {
 }
 
 struct sprites *sprites_new() {
-    struct sprites *sprites = malloc(sizeof(struct sprites));
-
-    if (!sprites) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct sprites *sprites = xmalloc(sizeof(struct sprites));
 
     sprites_load(sprites);
 

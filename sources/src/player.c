@@ -24,12 +24,7 @@ struct player {
 struct player *player_new(int x, int y, int num_bombs) {
     assert(num_bombs >= 0 && num_bombs <= NUM_BOMBS_MAX);
 
-    struct player *player = malloc(sizeof(struct player));
-
-    if (!player) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct player *player = xmalloc(sizeof(struct player));
 
     memset(player, 0, sizeof(struct player));
 
@@ -70,12 +65,7 @@ void player_write(struct player *player, FILE *file) {
 struct player *player_read(FILE *file) {
     assert(file);
 
-    struct player *player = malloc(sizeof(struct player));
-
-    if (!player) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
+    struct player *player = xmalloc(sizeof(struct player));
 
     memset(player, 0, sizeof(struct player));
 
@@ -110,12 +100,6 @@ enum direction player_get_direction(struct player *player) {
 struct timer *player_get_timer_invincibility(struct player *player) {
     assert(player);
     return player->timer_invincibility;
-}
-
-void player_set_timer_invincibility(struct player *player, struct timer *timer_invincibility) {
-    assert(player);
-    assert(timer_invincibility);
-    player->timer_invincibility = timer_invincibility;
 }
 
 int player_get_x(struct player *player) {

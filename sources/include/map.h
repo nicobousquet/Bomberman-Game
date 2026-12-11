@@ -47,19 +47,6 @@ int map_get_width(struct map *map);
  */
 int map_get_height(struct map *map);
 
-/**
- * @brief Get the grid of the map.
- * @param map A pointer to the map.
- * @return A pointer to the grid.
- */
-unsigned char *map_get_grid(struct map *map);
-
-/**
- * @brief Set the grid data of the map.
- * @param map A pointer to the map.
- * @param grid A pointer to the grid.
- */
-void map_set_grid(struct map *map, unsigned char *grid);
 
 /**
  * @brief Add a bomb on the map.

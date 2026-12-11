@@ -1,8 +1,8 @@
 #include "../include/bfs.h"
 #include "../include/random.h"
 #include "../include/constant.h"
+#include "../include/misc.h"
 #include <assert.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 /**
@@ -28,7 +28,7 @@ static int is_obstacle(struct map *map, int x, int y) {
         return 1;
     }
 
-    switch (map_get_cell_value(map, x, y) & 0xf0) {
+    switch (cell_get_type(map_get_cell_value(map, x, y))) {
         case CELL_SCENERY:
         case CELL_DOOR:
         case CELL_BOX:
@@ -41,14 +41,7 @@ static int is_obstacle(struct map *map, int x, int y) {
 }
 
 static int *alloc_cells(int num_cells) {
-    int *cells = malloc(num_cells * sizeof(int));
-
-    if (!cells) {
-        fprintf(stderr, "Malloc failed line %d, file %s\n", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
-
-    return cells;
+    return xmalloc(num_cells * sizeof(int));
 }
 
 // Breadth-first search over the grid, from `start` until `target` is reached.

@@ -82,4 +82,49 @@ enum cell_type {
     CELL_BOMB = 0x70 /**< Bomb cell type. */
 };
 
+/*
+ * A cell value is one byte: the cell type on bits b7-b4, its subtype on b3-b0.
+ * The helpers below decode it, so the bit layout lives in one place.
+ */
+
+/** @brief Type of a cell (bits b7-b4). */
+static inline enum cell_type cell_get_type(unsigned char cell) {
+    return (enum cell_type) (cell & 0xf0);
+}
+
+/** @brief Subtype of a cell (bits b3-b0): scenery, box content, bonus, bomb state... */
+static inline unsigned char cell_get_subtype(unsigned char cell) {
+    return cell & 0x0f;
+}
+
+/** @brief Level a door leads to (bits b3-b1). */
+static inline int door_get_level(unsigned char cell) {
+    return (cell & 0x0e) >> 1;
+}
+
+/** @brief Whether a door is opened or closed (bit b0). */
+static inline enum door_status door_get_status(unsigned char cell) {
+    return (enum door_status) (cell & 0x01);
+}
+
+/** @brief The same door, opened. */
+static inline unsigned char door_open(unsigned char cell) {
+    return (unsigned char) ((cell & ~0x01) | OPENED);
+}
+
+/** @brief Kind of a box content or bonus subtype (bits b3-b1), see enum bonus_type. */
+static inline enum bonus_type bonus_get_kind(unsigned char subtype) {
+    return (enum bonus_type) (subtype & 0x0e);
+}
+
+/** @brief Variant bit of a box content (b0): the strategy of a hidden monster. */
+static inline int bonus_get_variant(unsigned char subtype) {
+    return subtype & 0x01;
+}
+
+/** @brief Strategy of a monster placed in a map file (bits b1-b0). */
+static inline enum monster_strategy cell_get_monster_strategy(unsigned char cell) {
+    return (enum monster_strategy) (cell & 0x03);
+}
+
 #endif //CELL_TYPES_H
