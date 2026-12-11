@@ -512,6 +512,24 @@ static void test_free_cells(void) {
     map_free(m);
 }
 
+static void test_get_monster_at(void) {
+    struct map *m = load();
+
+    CHECK(map_get_monster_at(m, 2, 2) == NULL, "no monster on an empty map");
+
+    struct monster_node *first = monster_node_new(2, 2, RANDOM_STRATEGY);
+    struct monster_node *second = monster_node_new(4, 1, BFS_STRATEGY);
+
+    map_add_monster_node(m, first);
+    map_add_monster_node(m, second);
+
+    CHECK(map_get_monster_at(m, 2, 2) == first, "finds the monster on its cell");
+    CHECK(map_get_monster_at(m, 4, 1) == second, "finds a monster deeper in the list");
+    CHECK(map_get_monster_at(m, 1, 4) == NULL, "x and y are not swapped");
+
+    map_free(m);
+}
+
 void suite_map(void) {
     test_dimensions_and_bounds();
     test_cell_get_set();
@@ -538,4 +556,5 @@ void suite_map(void) {
     test_map_with_invalid_cell_is_refused();
     test_find_door_to_level();
     test_free_cells();
+    test_get_monster_at();
 }

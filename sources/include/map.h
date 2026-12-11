@@ -6,6 +6,10 @@
 #include "bomb_node.h"
 #include "monster_node.h"
 
+/* ------------------------------------------------------------------------- */
+/* The map, its lists and its cells (map.c)                                  */
+/* ------------------------------------------------------------------------- */
+
 /**
  * @brief Create a new map from the file filename.
  * @param filename The filename to read the map from.
@@ -47,7 +51,6 @@ int map_get_width(struct map *map);
  */
 int map_get_height(struct map *map);
 
-
 /**
  * @brief Add a bomb on the map.
  * @param map A pointer to the map.
@@ -56,7 +59,7 @@ int map_get_height(struct map *map);
 void map_add_bomb_node(struct map *map, struct bomb_node *to_add);
 
 /**
- * @brief Add a bomb on the map.
+ * @brief Remove a bomb from the map and free it.
  * @param map A pointer to the map.
  * @param to_remove A pointer to the bomb to remove.
  */
@@ -91,6 +94,15 @@ struct bomb_node *map_get_bomb_head(struct map *map);
 struct monster_node *map_get_monster_head(struct map *map);
 
 /**
+ * @brief Find a monster standing on a cell.
+ * @param map A pointer to the map.
+ * @param x The x-coordinate.
+ * @param y The y-coordinate.
+ * @return The first monster of the list standing on (x, y), or NULL if none.
+ */
+struct monster_node *map_get_monster_at(struct map *map, int x, int y);
+
+/**
  * @brief Test if the specified coordinates (x, y) are within the map boundaries.
  * @param map A pointer to the map.
  * @param x The x-coordinate.
@@ -118,27 +130,12 @@ unsigned char map_get_cell_value(struct map *map, int x, int y);
 void map_set_cell_value(struct map *map, int x, int y, unsigned char value);
 
 /**
- * @brief Display the map on the screen.
- * @param map A pointer to the map.
- */
-void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites);
-
-/**
-@brief Set a bomb on the map at the player's current position.
-@param map A pointer to the map.
-@param player A pointer to the player.
+@brief Tell whether a byte is a meaningful cell value: a known cell type with
+a subtype the game can display and handle (see cell_types.h).
+@param value The cell value.
+@return 1 if the value is valid, 0 otherwise.
 */
-void map_set_bomb(struct map *map, struct player *player);
-
-/**
-@brief Update the state of bombs on the map.
-Bombs keep ticking on every level, not only on the one being played.
-@param map A pointer to the map.
-@param player A pointer to the player (gets back the bombs they dropped).
-@param is_player_on_map 1 if the player is on this map: only then can the
-explosions hurt them (and be heard).
-*/
-void map_update_bombs(struct map *map, struct player *player, int is_player_on_map);
+int map_is_cell_value_valid(unsigned char value);
 
 /**
 @brief Delay the timers of every bomb and monster of the map (used to leave
@@ -147,14 +144,6 @@ out the time the game spent in pause).
 @param delay The delay in milliseconds.
 */
 void map_delay_timers(struct map *map, int delay);
-
-/**
-@brief Tell whether a byte is a meaningful cell value: a known cell type with
-a subtype the game can display and handle (see cell_types.h).
-@param value The cell value.
-@return 1 if the value is valid, 0 otherwise.
-*/
-int map_is_cell_value_valid(unsigned char value);
 
 /**
 @brief Find a door leading to the given level.
@@ -185,7 +174,30 @@ int map_is_free_cell(struct map *map, int x, int y);
 */
 int map_find_free_cell(struct map *map, int *x, int *y);
 
-void map_update_monsters(struct map *map, struct player *player);
+/* ------------------------------------------------------------------------- */
+/* Bombs and explosions (map_bombs.c)                                        */
+/* ------------------------------------------------------------------------- */
+
+/**
+@brief Set a bomb on the map at the player's current position.
+@param map A pointer to the map.
+@param player A pointer to the player.
+*/
+void map_set_bomb(struct map *map, struct player *player);
+
+/**
+@brief Update the state of bombs on the map.
+Bombs keep ticking on every level, not only on the one being played.
+@param map A pointer to the map.
+@param player A pointer to the player (gets back the bombs they dropped).
+@param is_player_on_map 1 if the player is on this map: only then can the
+explosions hurt them (and be heard).
+*/
+void map_update_bombs(struct map *map, struct player *player, int is_player_on_map);
+
+/* ------------------------------------------------------------------------- */
+/* Player moves (map_player.c)                                               */
+/* ------------------------------------------------------------------------- */
 
 /**
 @brief Move the player on the map.
@@ -196,19 +208,39 @@ void map_update_monsters(struct map *map, struct player *player);
 */
 int map_move_player(struct map *map, struct player *player, enum direction direction);
 
+/* ------------------------------------------------------------------------- */
+/* Monster moves (map_monsters.c)                                            */
+/* ------------------------------------------------------------------------- */
+
+/**
+@brief Move every monster of the map one step, following its strategy.
+@param map A pointer to the map.
+@param player A pointer to the player.
+*/
+void map_update_monsters(struct map *map, struct player *player);
+
 /**
 @brief Checks if a monster_node will meet the player on the next move.
 @param monster A pointer to the monster_node.
+@param player A pointer to the player.
 @param monster_direction The direction of the monster_node.
-@return 1 if current monster_node will meet other monsters, 0 otherwise.
+@return 1 if the monster's next cell is the player's, 0 otherwise.
 */
 int map_will_monster_meet_player(struct monster_node *monster, struct player *player, enum direction monster_direction);
 
+/**
+@brief Checks if a monster_node will step on another monster on its next move.
+@param current_monster A pointer to the moving monster_node.
+@param monster_head The head of the map's monsters list.
+@param current_monster_direction The direction of the moving monster_node.
+@return 1 if a monster stands on the next cell, 0 otherwise.
+*/
 int map_will_monster_meet_other_monsters(struct monster_node *current_monster, struct monster_node *monster_head, enum direction current_monster_direction);
 
 /**
 @brief Checks if a monster_node can move.
-@param A pointer to the player.
+@param map A pointer to the map.
+@param player A pointer to the player.
 @param monster A pointer to the monster_node.
 @param monster_direction The direction of the monster_node.
 @return 1 if current monster_node can move, 0 otherwise.
@@ -222,5 +254,17 @@ int map_can_monster_move(struct map *map, struct player *player, struct monster_
 @param monster_direction The direction of the monster_node.
 */
 void map_monster_meeting_player(struct monster_node *monster, struct player *player, enum direction monster_direction);
+
+/* ------------------------------------------------------------------------- */
+/* Drawing (map_display.c)                                                   */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * @brief Display the map, then its monsters, on the screen.
+ * @param map A pointer to the map.
+ * @param window The window to draw in.
+ * @param sprites The game's sprites.
+ */
+void map_display(struct map *map, SDL_Surface *window, struct sprites *sprites);
 
 #endif /* MAP_H */
