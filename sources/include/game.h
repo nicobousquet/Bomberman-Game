@@ -23,9 +23,10 @@ void game_free(struct game *game);
 void game_write(struct game *game, FILE *file);
 
 /**
- * @brief Read the game from a file.
+ * @brief Read the game from a file written by game_write.
  * @param file The file to read the game from.
- * @return A pointer to the game read.
+ * @return A pointer to the game read, or NULL if the file is not a save of
+ * this version, is truncated, or holds invalid values.
  */
 struct game *game_read(FILE *file);
 

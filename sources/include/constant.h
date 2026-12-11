@@ -97,6 +97,16 @@
 #define NUM_DIRECTIONS 4
 
 /**
+ * @brief Maximum number of levels (a door encodes its level on 3 bits).
+ */
+#define MAX_LEVELS 8
+
+/**
+ * @brief Maximum width and height of a map, in cells.
+ */
+#define MAP_MAX_SIZE 100
+
+/**
  * @brief Manhattan distance (in cells) within which a GUARD monster starts
  * chasing the player because the player is close to the guard itself.
  */

@@ -79,15 +79,25 @@ struct player *player_read(FILE *file) {
 
     memset(player, 0, sizeof(struct player));
 
-    fread(&player->x, sizeof(player->x), 1, file);
-    fread(&player->y, sizeof(player->y), 1, file);
-    fread(&player->direction, sizeof(player->direction), 1, file);
-    fread(&player->num_bombs, sizeof(player->num_bombs), 1, file);
-    fread(&player->range_bombs, sizeof(player->range_bombs), 1, file);
-    fread(&player->num_lives, sizeof(player->num_lives), 1, file);
-    fread(&player->num_keys, sizeof(player->num_keys), 1, file);
+    // Position is checked by the game, which knows the current map.
+    int is_valid = read_value(file, &player->x, sizeof(player->x))
+                   && read_value(file, &player->y, sizeof(player->y))
+                   && read_value(file, &player->direction, sizeof(player->direction))
+                   && read_value(file, &player->num_bombs, sizeof(player->num_bombs))
+                   && read_value(file, &player->range_bombs, sizeof(player->range_bombs))
+                   && read_value(file, &player->num_lives, sizeof(player->num_lives))
+                   && read_value(file, &player->num_keys, sizeof(player->num_keys))
+                   && player->direction >= NORTH && player->direction <= WEST
+                   && player->num_bombs >= 0 && player->num_bombs <= NUM_BOMBS_MAX
+                   && player->range_bombs >= 1 && player->range_bombs <= RANGE_BOMBS_MAX
+                   && player->num_lives >= 1 && player->num_lives <= NUM_LIVES_MAX
+                   && player->num_keys >= 0 && player->num_keys <= NUM_KEYS_MAX
+                   && (player->timer_invincibility = timer_read(file)) != NULL;
 
-    player->timer_invincibility = timer_read(file);
+    if (!is_valid) {
+        free(player);
+        return NULL;
+    }
 
     return player;
 }

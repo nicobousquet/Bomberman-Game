@@ -50,7 +50,12 @@ struct timer *timer_read(FILE *file) {
         exit(EXIT_FAILURE);
     }
 
-    fread(timer, sizeof(struct timer), 1, file);
+    if (fread(timer, sizeof(struct timer), 1, file) != 1
+        || timer->duration < 0
+        || (timer->is_over != 0 && timer->is_over != 1)) {
+        free(timer);
+        return NULL;
+    }
 
     timer->start_time = SDL_GetTicks() - (timer->duration - timer->remaining);
 

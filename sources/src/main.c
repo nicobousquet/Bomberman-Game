@@ -8,6 +8,35 @@
 #include <stdlib.h>
 #include <time.h>
 
+#define CORRUPT_BACKUP_FILE BACKUP_FILE ".corrupt"
+
+// Loads the saved game and consumes the save. Returns NULL if it cannot be
+// read: an unreadable save is kept aside (renamed) so the menu stops offering
+// it, and the caller starts a new game instead.
+static struct game *load_saved_game(void) {
+    FILE *backup_file = fopen(BACKUP_FILE, "rb");
+
+    if (!backup_file) {
+        fprintf(stderr, "Cannot open the saved game %s: starting a new game\n", BACKUP_FILE);
+        return NULL;
+    }
+
+    struct game *game = game_read(backup_file);
+
+    fclose(backup_file);
+
+    if (!game) {
+        fprintf(stderr, "The saved game %s is damaged or from another version: "
+                        "kept as %s, starting a new game\n", BACKUP_FILE, CORRUPT_BACKUP_FILE);
+        rename(BACKUP_FILE, CORRUPT_BACKUP_FILE);
+        return NULL;
+    }
+
+    remove(BACKUP_FILE);
+
+    return game;
+}
+
 int main(int argc, char *argv[]) {
 
     if (SDL_Init(SDL_INIT_EVERYTHING) == -1) {
@@ -51,12 +80,9 @@ int main(int argc, char *argv[]) {
 
         struct game *game;
 
-        if (continue_save) {
-            FILE *backup_file = fopen(BACKUP_FILE, "rb");
-            game = game_read(backup_file);
-            fclose(backup_file);
-            remove(BACKUP_FILE);
-        } else {
+        game = continue_save ? load_saved_game() : NULL;
+
+        if (!game) {
             game = game_new();
         }
 

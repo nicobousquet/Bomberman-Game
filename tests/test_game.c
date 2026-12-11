@@ -7,6 +7,7 @@
 #include <SDL/SDL.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /* game_new() loads data/, maps/ and sprite/ relative to the game folder. */
@@ -146,6 +147,215 @@ static void test_bomb_on_left_level_still_explodes(void) {
     game_free(game);
 }
 
+/* ---- saving and loading ---- */
+
+/* Offsets in a save file: "BMBR", version, then the game fields (ints). */
+#define SAVE_MAGIC_OFFSET 0
+#define SAVE_VERSION_OFFSET 4
+#define SAVE_NUM_LEVELS_OFFSET 8
+#define SAVE_CURRENT_LEVEL_OFFSET 12
+#define SAVE_PLAYER_X_OFFSET 20
+
+static void push_ctrl_s(void) {
+    SDL_Event event;
+
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_KEYDOWN;
+    event.key.type = SDL_KEYDOWN;
+    event.key.state = SDL_PRESSED;
+    event.key.keysym.sym = SDLK_s;
+    event.key.keysym.mod = KMOD_LCTRL;
+
+    SDL_PushEvent(&event);
+}
+
+static void patch_save_int(FILE *f, long offset, int value) {
+    fseek(f, offset, SEEK_SET);
+    fwrite(&value, sizeof(value), 1, f);
+    rewind(f);
+}
+
+static FILE *saved_copy(struct game *game) {
+    FILE *f = tmpfile();
+    game_write(game, f);
+    rewind(f);
+    return f;
+}
+
+/* 1 if game_read accepted the file (the loaded game is freed). */
+static int save_is_accepted(FILE *f) {
+    rewind(f);
+    struct game *loaded = game_read(f);
+
+    if (loaded) {
+        game_free(loaded);
+    }
+
+    rewind(f);
+    return loaded != NULL;
+}
+
+static void test_save_roundtrip(void) {
+    struct game *game = game_new();
+    struct player *player = game_get_player(game);
+
+    game_set_current_level(game, 1);
+    player_set_x(player, 3);
+    player_set_y(player, 4);
+
+    FILE *f = saved_copy(game);
+    struct game *loaded = game_read(f);
+    fclose(f);
+
+    CHECK(loaded != NULL, "a valid save is loaded");
+    if (loaded) {
+        CHECK_INT_EQ(game_get_current_level(loaded), 1, "level survives the save");
+        CHECK_INT_EQ(player_get_x(game_get_player(loaded)), 3, "player x survives the save");
+        CHECK_INT_EQ(player_get_y(game_get_player(loaded)), 4, "player y survives the save");
+        game_free(loaded);
+    }
+
+    game_free(game);
+}
+
+static void test_damaged_saves_are_rejected(void) {
+    struct game *game = game_new();
+    FILE *full = saved_copy(game);
+
+    fseek(full, 0, SEEK_END);
+    long length = ftell(full);
+    rewind(full);
+
+    int rejected = 0;
+    for (long cut = 0; cut < length; cut++) {
+        FILE *f = tmpfile();
+        for (long i = 0; i < cut; i++) {
+            fputc(fgetc(full), f);
+        }
+        rewind(full);
+        rejected += !save_is_accepted(f);
+        fclose(f);
+    }
+    CHECK_INT_EQ(rejected, length, "every truncated save is rejected");
+
+    patch_save_int(full, SAVE_MAGIC_OFFSET, 0x12345678);
+    CHECK_INT_EQ(save_is_accepted(full), 0, "a file without the save signature is rejected");
+    fclose(full);
+
+    full = saved_copy(game);
+    patch_save_int(full, SAVE_VERSION_OFFSET, 999);
+    CHECK_INT_EQ(save_is_accepted(full), 0, "an unknown save version is rejected");
+    fclose(full);
+
+    full = saved_copy(game);
+    patch_save_int(full, SAVE_NUM_LEVELS_OFFSET, 1000);
+    CHECK_INT_EQ(save_is_accepted(full), 0, "an absurd number of levels is rejected");
+    fclose(full);
+
+    full = saved_copy(game);
+    patch_save_int(full, SAVE_CURRENT_LEVEL_OFFSET, 5);
+    CHECK_INT_EQ(save_is_accepted(full), 0, "a current level that does not exist is rejected");
+    fclose(full);
+
+    full = saved_copy(game);
+    patch_save_int(full, SAVE_PLAYER_X_OFFSET, 50);
+    CHECK_INT_EQ(save_is_accepted(full), 0, "a player outside the current map is rejected");
+    fclose(full);
+
+    game_free(game);
+}
+
+static int file_exists(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
+/* Ctrl+S while the save cannot be written: report it and keep playing,
+ * and never damage the save already on disk. */
+static void test_failed_save_keeps_playing(const char *game_dir) {
+    struct game *game = game_new();
+    char dir[] = "/tmp/bombeirb_test_XXXXXX";
+
+    if (!mkdtemp(dir) || chdir(dir) != 0) {
+        CHECK(0, "cannot create a temporary folder");
+        game_free(game);
+        return;
+    }
+
+    /* No backup/ folder at all. */
+    drain_events();
+    push_ctrl_s();
+    CHECK_INT_EQ(game_update(game), GAME_RUNNING, "no backup folder: the game goes on");
+
+    /* backup/data.bin exists, but the temporary file cannot be created. */
+    mkdir("backup", 0700);
+    FILE *old = fopen("backup/data.bin", "wb");
+    fputs("OLD", old);
+    fclose(old);
+    mkdir("backup/data.bin.tmp", 0700);
+
+    push_ctrl_s();
+    CHECK_INT_EQ(game_update(game), GAME_RUNNING, "unwritable save: the game goes on");
+
+    old = fopen("backup/data.bin", "rb");
+    char content[8] = {0};
+    CHECK(old && fread(content, 1, sizeof(content) - 1, old) == 3 && strcmp(content, "OLD") == 0,
+          "the previous save is left intact");
+    if (old) {
+        fclose(old);
+    }
+
+    rmdir("backup/data.bin.tmp");
+    remove("backup/data.bin");
+    rmdir("backup");
+
+    if (chdir(game_dir) != 0) {
+        CHECK(0, "cannot go back to the game folder");
+    }
+    rmdir(dir);
+
+    game_free(game);
+}
+
+static void test_successful_save_quits_and_reloads(const char *game_dir) {
+    struct game *game = game_new();
+    char dir[] = "/tmp/bombeirb_test_XXXXXX";
+
+    if (!mkdtemp(dir) || chdir(dir) != 0 || mkdir("backup", 0700) != 0) {
+        CHECK(0, "cannot create a temporary save folder");
+        game_free(game);
+        return;
+    }
+
+    drain_events();
+    push_ctrl_s();
+    CHECK_INT_EQ(game_update(game), GAME_QUIT, "Ctrl+S saves then quits");
+    CHECK(!file_exists("backup/data.bin.tmp"), "no temporary file is left behind");
+
+    char save_path[4096];
+    char backup_dir[4096];
+    snprintf(save_path, sizeof(save_path), "%s/backup/data.bin", dir);
+    snprintf(backup_dir, sizeof(backup_dir), "%s/backup", dir);
+
+    /* Loading needs the sprites: go back to the game folder first. */
+    if (chdir(game_dir) != 0) {
+        CHECK(0, "cannot go back to the game folder");
+    }
+
+    FILE *f = fopen(save_path, "rb");
+    CHECK(f != NULL, "the save file is written");
+    if (f) {
+        CHECK_INT_EQ(save_is_accepted(f), 1, "the written save can be loaded back");
+        fclose(f);
+    }
+
+    remove(save_path);
+    rmdir(backup_dir);
+    rmdir(dir);
+
+    game_free(game);
+}
+
 void suite_game(void) {
     char previous_dir[4096];
 
@@ -164,6 +374,14 @@ void suite_game(void) {
         test_arrival_on_the_door_back();
         test_arrival_never_inside_an_obstacle();
         test_bomb_on_left_level_still_explodes();
+        test_save_roundtrip();
+        test_damaged_saves_are_rejected();
+
+        char game_dir[4096];
+        if (getcwd(game_dir, sizeof(game_dir))) {
+            test_successful_save_quits_and_reloads(game_dir);
+            test_failed_save_keeps_playing(game_dir);
+        }
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
 

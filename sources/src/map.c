@@ -1,6 +1,7 @@
 #include "../include/map.h"
 #include "../include/constant.h"
 #include "../include/sound.h"
+#include "../include/misc.h"
 #include <unistd.h>
 #include <assert.h>
 #include <bfs.h>
@@ -46,7 +47,7 @@ struct map *map_new(char *filename) {
         exit(EXIT_FAILURE);
     }
 
-    if (map->width <= 0 || map->height <= 0) {
+    if (map->width <= 0 || map->height <= 0 || map->width > MAP_MAX_SIZE || map->height > MAP_MAX_SIZE) {
         fprintf(stderr, "Invalid map dimensions in %s: %d:%d\n", filename, map->width, map->height);
         exit(EXIT_FAILURE);
     }
@@ -142,6 +143,83 @@ void map_write(struct map *map, FILE *file) {
     }
 }
 
+static int is_map_size_valid(int width, int height) {
+    return width >= 1 && width <= MAP_MAX_SIZE && height >= 1 && height <= MAP_MAX_SIZE;
+}
+
+// Reads the dimensions and the cells. Returns 0 if they are missing or invalid.
+static int read_grid(struct map *map, FILE *file) {
+    if (!read_value(file, &map->width, sizeof(map->width))
+        || !read_value(file, &map->height, sizeof(map->height))
+        || !is_map_size_valid(map->width, map->height)) {
+        return 0;
+    }
+
+    map->grid = malloc(sizeof(unsigned char) * map->width * map->height);
+
+    if (!map->grid) {
+        fprintf(stderr, "Malloc failed line %d, file %s\n", __LINE__, __FILE__);
+        exit(EXIT_FAILURE);
+    }
+
+    return read_value(file, map->grid, map->width * map->height);
+}
+
+// Reads a count of items (bombs or monsters): at most one per cell.
+static int read_count(struct map *map, FILE *file, int *count) {
+    return read_value(file, count, sizeof(*count)) && *count >= 0 && *count <= map->width * map->height;
+}
+
+static int read_bombs(struct map *map, FILE *file) {
+    int num_bombs = 0;
+
+    if (!read_count(map, file, &num_bombs)) {
+        return 0;
+    }
+
+    for (int i = 0; i < num_bombs; i++) {
+        struct bomb_node *bomb = bomb_node_read(file);
+
+        if (!bomb) {
+            return 0;
+        }
+
+        // Linked first so that map_free releases it on failure.
+        map_add_bomb_node(map, bomb);
+
+        if (!map_is_inside(map, bomb_node_get_x(bomb), bomb_node_get_y(bomb))) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static int read_monsters(struct map *map, FILE *file) {
+    int num_monsters = 0;
+
+    if (!read_count(map, file, &num_monsters)) {
+        return 0;
+    }
+
+    for (int i = 0; i < num_monsters; i++) {
+        struct monster_node *monster = monster_node_read(file);
+
+        if (!monster) {
+            return 0;
+        }
+
+        map_add_monster_node(map, monster);
+
+        if (!map_is_inside(map, monster_node_get_x(monster), monster_node_get_y(monster))
+            || !map_is_inside(map, monster_node_get_home_x(monster), monster_node_get_home_y(monster))) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 struct map *map_read(FILE *file) {
     assert(file);
 
@@ -154,33 +232,9 @@ struct map *map_read(FILE *file) {
 
     memset(map, 0, sizeof(struct map));
 
-    fread(&map->width, sizeof(map->width), 1, file);
-    fread(&map->height, sizeof(map->height), 1, file);
-
-    map->grid = malloc(sizeof(unsigned char) * map->width * map->height);
-
-    if (!map->grid) {
-        fprintf(stderr, "Malloc failed line %d, file %s", __LINE__, __FILE__);
-        exit(EXIT_FAILURE);
-    }
-
-    fread(map->grid, map->width * map->height, 1, file);
-
-    map->bomb_head = NULL;
-    map->monster_head = NULL;
-
-    int num_bombs = 0;
-    fread(&num_bombs, sizeof(num_bombs), 1, file);
-
-    for (int i = 0; i < num_bombs; i++) {
-        map_add_bomb_node(map, bomb_node_read(file));
-    }
-
-    int num_monsters = 0;
-    fread(&num_monsters, sizeof(num_monsters), 1, file);
-
-    for (int i = 0; i < num_monsters; i++) {
-        map_add_monster_node(map, monster_node_read(file));
+    if (!read_grid(map, file) || !read_bombs(map, file) || !read_monsters(map, file)) {
+        map_free(map); // frees whatever was read so far
+        return NULL;
     }
 
     return map;

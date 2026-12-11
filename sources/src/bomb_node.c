@@ -1,5 +1,7 @@
 #include "../include/bomb_node.h"
 #include "../include/timer.h"
+#include "../include/constant.h"
+#include "../include/misc.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +74,11 @@ void bomb_node_write(struct bomb_node *bomb_node, FILE *file) {
     timer_write(bomb_node->timer, file);
 }
 
+// A blast never goes further than the bomb's own range.
+static int is_direction_range_valid(struct bomb_node *bomb_node, int direction_range) {
+    return direction_range >= 0 && direction_range <= bomb_node->range;
+}
+
 struct bomb_node *bomb_node_read(FILE *file) {
     assert(file);
 
@@ -84,18 +91,31 @@ struct bomb_node *bomb_node_read(FILE *file) {
 
     memset(bomb_node, 0, sizeof(struct bomb_node));
 
-    fread(&bomb_node->x, sizeof(bomb_node->x), 1, file);
-    fread(&bomb_node->y, sizeof(bomb_node->y), 1, file);
-    fread(&bomb_node->state, sizeof(bomb_node->state), 1, file);
-    fread(&bomb_node->range, sizeof(bomb_node->range), 1, file);
-    fread(&bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned), 1, file);
-    fread(&bomb_node->north_range, sizeof(bomb_node->north_range), 1, file);
-    fread(&bomb_node->south_range, sizeof(bomb_node->south_range), 1, file);
-    fread(&bomb_node->east_range, sizeof(bomb_node->east_range), 1, file);
-    fread(&bomb_node->west_range, sizeof(bomb_node->west_range), 1, file);
+    // Position is checked by the map, which knows its own size.
+    int is_valid = read_value(file, &bomb_node->x, sizeof(bomb_node->x))
+                   && read_value(file, &bomb_node->y, sizeof(bomb_node->y))
+                   && read_value(file, &bomb_node->state, sizeof(bomb_node->state))
+                   && read_value(file, &bomb_node->range, sizeof(bomb_node->range))
+                   && read_value(file, &bomb_node->is_player_owned, sizeof(bomb_node->is_player_owned))
+                   && read_value(file, &bomb_node->north_range, sizeof(bomb_node->north_range))
+                   && read_value(file, &bomb_node->south_range, sizeof(bomb_node->south_range))
+                   && read_value(file, &bomb_node->east_range, sizeof(bomb_node->east_range))
+                   && read_value(file, &bomb_node->west_range, sizeof(bomb_node->west_range))
+                   && bomb_node->state >= DONE && bomb_node->state <= INIT
+                   && bomb_node->range >= 1 && bomb_node->range <= RANGE_BOMBS_MAX
+                   && (bomb_node->is_player_owned == 0 || bomb_node->is_player_owned == 1)
+                   && is_direction_range_valid(bomb_node, bomb_node->north_range)
+                   && is_direction_range_valid(bomb_node, bomb_node->south_range)
+                   && is_direction_range_valid(bomb_node, bomb_node->east_range)
+                   && is_direction_range_valid(bomb_node, bomb_node->west_range)
+                   && (bomb_node->timer = timer_read(file)) != NULL;
+
+    if (!is_valid) {
+        free(bomb_node);
+        return NULL;
+    }
 
     bomb_node->next = NULL;
-    bomb_node->timer = timer_read(file);
 
     return bomb_node;
 }

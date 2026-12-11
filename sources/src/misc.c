@@ -13,6 +13,10 @@ void error(const char *s, ...) {
     exit(EXIT_FAILURE);
 }
 
+int read_value(FILE *file, void *value, size_t size) {
+    return fread(value, size, 1, file) == 1;
+}
+
 SDL_Surface *image_load(const char *filename) {
     SDL_Surface *img = IMG_Load(filename);
 

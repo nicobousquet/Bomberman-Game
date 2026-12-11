@@ -18,4 +18,10 @@ void error(const char *s, ...);
  */
 SDL_Surface *image_load(const char *filename);
 
+/**
+ * @brief Read exactly `size` bytes from a save file into `value`.
+ * @return 1 on success, 0 if the file ended early or could not be read.
+ */
+int read_value(FILE *file, void *value, size_t size);
+
 #endif /* MISC_H */

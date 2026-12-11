@@ -1,6 +1,7 @@
 #include "../include/monster_node.h"
 #include "../include/window.h"
 #include "../include/constant.h"
+#include "../include/misc.h"
 #include <assert.h>
 #include <stdlib.h>
 
@@ -75,15 +76,23 @@ struct monster_node *monster_node_read(FILE *file) {
 
     memset(monster_node, 0, sizeof(struct monster_node));
 
-    fread(&monster_node->x, sizeof(monster_node->x), 1, file);
-    fread(&monster_node->y, sizeof(monster_node->y), 1, file);
-    fread(&monster_node->home_x, sizeof(monster_node->home_x), 1, file);
-    fread(&monster_node->home_y, sizeof(monster_node->home_y), 1, file);
-    fread(&monster_node->direction, sizeof(monster_node->direction), 1, file);
-    fread(&monster_node->strategy, sizeof(monster_node->strategy), 1, file);
+    // Positions are checked by the map, which knows its own size.
+    int is_valid = read_value(file, &monster_node->x, sizeof(monster_node->x))
+                   && read_value(file, &monster_node->y, sizeof(monster_node->y))
+                   && read_value(file, &monster_node->home_x, sizeof(monster_node->home_x))
+                   && read_value(file, &monster_node->home_y, sizeof(monster_node->home_y))
+                   && read_value(file, &monster_node->direction, sizeof(monster_node->direction))
+                   && read_value(file, &monster_node->strategy, sizeof(monster_node->strategy))
+                   && monster_node->direction >= NORTH && monster_node->direction <= WEST
+                   && monster_node->strategy >= RANDOM_STRATEGY && monster_node->strategy <= GUARD_STRATEGY
+                   && (monster_node->timer = timer_read(file)) != NULL;
+
+    if (!is_valid) {
+        free(monster_node);
+        return NULL;
+    }
 
     monster_node->next = NULL;
-    monster_node->timer = timer_read(file);
 
     return monster_node;
 }
