@@ -1,7 +1,7 @@
 // The map itself: its grid, its bombs and monsters lists, reading and writing,
 // and the queries on its cells. The rules that change it live next door:
-// map_bombs.c (bombs and explosions), map_player.c (player moves),
-// map_monsters.c (monster moves) and map_display.c (drawing).
+// map_bombs.c (bombs and explosions) and map_player.c (player moves); the
+// monsters move in monster_ai.c and the map is drawn by view.c.
 #include "../include/map.h"
 #include "../include/constant.h"
 #include "../include/misc.h"

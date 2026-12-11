@@ -1,5 +1,6 @@
 #include "../include/game.h"
 #include "../include/map.h"
+#include "../include/monster_ai.h"
 #include "../include/events.h"
 #include "../include/constant.h"
 #include "../include/misc.h"
@@ -444,7 +445,7 @@ enum game_status game_update(struct game *game, const enum game_command *command
             map_update_bombs(game->list_maps[i], player, game->list_maps[i] == map);
         }
 
-        map_update_monsters(map, player);
+        monster_ai_update(map, player);
     }
 
     if (player_get_num_lives(player) == 0) {
