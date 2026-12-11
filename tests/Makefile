@@ -10,7 +10,8 @@ INCDIR = ../sources/include
 SDLCFLAGS  = `sdl-config --cflags`
 SDLLDFLAGS = `sdl-config --libs`
 
-CFLAGS  = -Wall -Wextra -std=gnu99 -I$(INCDIR) $(SDLCFLAGS)
+# Same warnings and standard as the game (sources/src/Makefile, CMakeLists.txt).
+CFLAGS  = -Wall -Wextra -Wpedantic -std=gnu99 -I$(INCDIR) $(SDLCFLAGS)
 LDFLAGS = $(SDLLDFLAGS) -lSDL_image -lm
 
 # All game sources except main.c (the test runner provides its own main).
